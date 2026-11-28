@@ -89,6 +89,48 @@ one short trace window per workload; 2 seeds is too few to rank tuners; the "pre
 reference here only disables the L1D prefetcher (L1I next-line stays on);
 in v1 numeric knobs were plain binary bits (v2 uses Gray code); the LLC is 1 MB, which inflates LLC MPKI.
 
+**D. Knob sensitivity (v3, pfbench, 58 traces).** Each bit was flipped one at a time from 5
+starting configs per trace (module default, best found, 3 random), 3,770 flips in all.
+Effect = mean |ln(cycles after / cycles before)|; weight = effect / largest effect.
+The weights are hardcoded as `KNOB_WEIGHTS` in `knob_carbs.py`; no tuner uses them yet.
+
+| bit | knob | weight | flips with <0.5% change | flips with >5% change | traces where it matters (>2%) |
+|---|---|---|---|---|---|
+| 2 | source: markov | 1.00 | 27% | 52% | 51/58 |
+| 10 | confirm | 0.87 | 37% | 45% | 41/58 |
+| 11 | fallback | 0.58 | 38% | 37% | 45/58 |
+| 7 | fill, Gray bit 0 | 0.42 | 69% | 17% | 30/58 |
+| 1 | source: stride | 0.39 | 60% | 28% | 35/58 |
+| 9 | throttle | 0.39 | 66% | 26% | 35/58 |
+| 5 | level, Gray bit 1 | 0.38 | 54% | 19% | 35/58 |
+| 6 | level, Gray bit 2 | 0.37 | 56% | 23% | 39/58 |
+| 8 | fill, Gray bit 1 | 0.22 | 68% | 15% | 24/58 |
+| 4 | level, Gray bit 0 | 0.17 | 60% | 15% | 27/58 |
+| 0 | source: nextline | 0.11 | 90% | 8% | 18/58 |
+| 12 | insert | 0.04 | 76% | 6% | 5/58 |
+| 3 | trigger | 0.03 | 83% | 2% | 5/58 |
+
+Trigger and insert are nearly dead moves. Low source-bit weights are partly the encoding:
+under stride or markov, flipping a lower source bit changes nothing.
+
+**Weighted CARBS test (did not help).** Two variants, with weights cross-validated (each
+trace used weights measured on the other half of the traces), 58 traces x 5 seeds, budget 20:
+"credit" shares each update among the bits involved in proportion to their weight;
+"sample" also copies light bits from the best config so far most of the time.
+
+| tuner | slower than best known @5 / @10 / @20 tries | speedup over off @20 |
+|---|---|---|
+| random | 18.5% / 12.0% / 8.4% | 1.331x |
+| CARBS | 25.0% / 14.6% / 6.9% | 1.350x |
+| CARBS, weighted credit | 25.1% / 20.0% / 8.6% | 1.329x |
+| CARBS, weighted credit + sampling | 36.1% / 21.5% / 10.1% | 1.311x |
+
+Both weighted versions are worse than plain CARBS (sampling: worse on 17 traces, better on
+2, within 1% on 39), with the largest losses on chase and jump (about 0.76-0.81x).
+Likely reasons: CARBS changes many bits per try, so a light bit rarely wastes a try on its
+own; and a high weight means "changes cycles a lot", which includes changing them for the
+worse, not "is worth changing".
+
 ## How to run it (step by step)
 
 All commands run from the repo root (`ece 752/`). Steps 1-3 are one-time setup.

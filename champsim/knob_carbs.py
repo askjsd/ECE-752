@@ -68,6 +68,33 @@ from flagbench import tuners  # noqa: E402
 
 N_BITS = 13
 ENCODING = "v3"
+
+# How much each v3 bit matters, measured, not guessed (bit order as in the layout above).
+# For each of the 58 pfbench traces, every bit was flipped one at a time from 5 starting
+# configs (module default, best found, 3 random): 3,770 flips. The value is the mean
+# |ln(cycles_after / cycles_before)| of a flip, scaled so the largest is 1.0.
+# Bits near 0 are dead moves: trigger and insert change cycles by less than 0.5% in
+# about 80% of flips. The source bits are low partly because of the encoding:
+# under stride or markov, flipping a lower source bit changes nothing.
+# Not used by any tuner. Tested in CARBS (2026-11-28, 58 traces x 5 seeds, budget 20,
+# cross-validated weights): weighting the credit or the sampling made CARBS worse
+# (speedup over off 1.350x plain vs 1.329x / 1.311x), mainly on chase/jump. See
+# KNOB_TUNING_README.md section D. Re-measure after changing the knob space or simulator.
+KNOB_WEIGHTS = (
+    0.113,  # 0  source: nextline bit
+    0.388,  # 1  source: stride bit
+    1.000,  # 2  source: markov bit
+    0.030,  # 3  trigger
+    0.168,  # 4  level, Gray bit 0
+    0.379,  # 5  level, Gray bit 1
+    0.368,  # 6  level, Gray bit 2
+    0.424,  # 7  fill, Gray bit 0
+    0.218,  # 8  fill, Gray bit 1
+    0.385,  # 9  throttle
+    0.868,  # 10 confirm
+    0.584,  # 11 fallback
+    0.036,  # 12 insert
+)
 SOURCE = ["off", "nextline", "stride", "markov"]
 TRIGGER = ["tagged", "access"]
 FILL = ["l1d", "low", "high", "l2"]
