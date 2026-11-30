@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the existing flagbench tuners (CARBS, random search, hill climbing) over the
+"""Run the flagbench tuners (CARBS, random search, hill climbing) and a staged tuner over the
 knobbed prefetcher's knobs instead of compiler flags.   (v3 knob space; earlier versions
 are kept as knob_carbs_v1.py and knob_carbs_v2.py because their results are still on disk.)
 
@@ -32,7 +32,7 @@ Equivalent configs share one simulation, and the distinct-config count (2,305, a
 v2) is exact.
 
 Parallelism: --jobs simulations run at once. The exhaustive sweep uses all of them,
-and the tuner runs (3 tuners x --seeds) run side by side, each one still sequential
+and the tuner runs (4 tuners x --seeds) run side by side, each one still sequential
 inside. Results do not depend on --jobs: every tuner has its own seeded RNG and
 every simulation is deterministic. Two runs that ask for the same config at the same
 time share one simulation.
@@ -51,6 +51,7 @@ import argparse
 import json
 import math
 import os
+import random
 import re
 import statistics
 import lzma
@@ -276,6 +277,104 @@ class KnobLUT:
         return int(sum(int(b) << j for j, b in enumerate(bits)))
 
 
+# ---- staged tuner -------------------------------------------------------------------
+# Tier 1 tries every engine at a few fixed, spread-out settings and locks the best engine.
+# Tier 2 runs CARBS on that engine's own knobs (level, plus confirm and fallback for
+# stride/markov). Tier 3 runs CARBS on fill and throttle. Trigger and insert stay at the
+# module default (they barely matter, see KNOB_WEIGHTS). Plain CARBS learns all 13 bits at
+# once and cannot tell which bit made a config faster; staging keeps each update to a few
+# related knobs, and fixes the engine before tuning knobs whose meaning depends on it.
+
+# Tier 1 probes per engine (field values as in fields()). Most use confirm=1 (field 0):
+# on chase/jump markov does nothing with confirm=2, so probing only the module default
+# would lock in the wrong engine. 1 + 2 + 3 + 3 = 9 tries.
+_PROBES_SR = (dict(level=3, confirm=0, fallback=0), dict(level=6, confirm=0, fallback=1),
+              dict(level=1, confirm=1, fallback=0))
+STAGED_PROBES = {0: ({},), 1: (dict(level=1), dict(level=5)), 2: _PROBES_SR, 3: _PROBES_SR}
+# Tiers 2 and 3 as (field, n_bits, gray coded); trigger/insert are not tuned.
+TIER2_ALL = (("level", 3, True),)
+TIER2_CONFIRMING = (("level", 3, True), ("confirm", 1, False), ("fallback", 1, False))
+TIER3 = (("fill", 2, True), ("throttle", 1, False))
+
+
+class _BudgetSpent(Exception):
+    pass
+
+
+class Staged:
+    """One staged tuning run. Every evaluation counts against the budget, repeats
+    included, the same as for flagbench's tuners, so traces are comparable."""
+
+    def __init__(self, lut, budget, seed):
+        self.lut, self.budget, self.rng = lut, budget, random.Random(seed)
+        self.trace, self.best, self.best_d = [], math.inf, None
+
+    def eval(self, d):
+        if len(self.trace) >= self.budget:
+            raise _BudgetSpent
+        t = self.lut.evaluate(pack(d))
+        if t is not None and t < self.best:
+            self.best, self.best_d = t, dict(d)
+        self.trace.append(self.best)
+        return t
+
+    def tune_tier(self, base, knobs, tries, seed):
+        """Bit CARBS (flagbench) over `knobs`; every other field comes from `base`."""
+        n = sum(nb for _, nb, _ in knobs)
+        outer = self
+
+        class Tier:
+            def __init__(s):
+                s.n, s.o3 = n, 0
+
+            def bits(s, cid):
+                return np.array([(cid >> j) & 1 for j in range(n)], dtype=np.int8)
+
+            @staticmethod
+            def to_id(bits):
+                return int(sum(int(b) << j for j, b in enumerate(bits)))
+
+            def evaluate(s, cid):
+                d, lo = dict(base), 0
+                for f, nb, g in knobs:
+                    v = (int(cid) >> lo) & ((1 << nb) - 1)
+                    d[f] = ungray(v) if g else v
+                    lo += nb
+                return outer.eval(d)
+
+        tuners.carbs(Tier(), tries, seed, bootstrap=False)
+
+    def run(self):
+        default = fields(DEFAULT_ID)
+        engine_best = {}
+        try:
+            for eng, probes in STAGED_PROBES.items():  # tier 1
+                for pr in probes:
+                    d = dict(default, source=eng, **pr)
+                    t = self.eval(d)
+                    if t is not None and (eng not in engine_best or t < engine_best[eng][0]):
+                        engine_best[eng] = (t, d)
+            live = {e: v for e, v in engine_best.items() if e}  # never lock "off"
+            eng = min(live, key=lambda e: live[e][0]) if live else default["source"]
+            base = dict(live[eng][1]) if live else dict(default)
+            left = self.budget - len(self.trace)
+            tier2 = TIER2_CONFIRMING if eng >= 2 else TIER2_ALL
+            self.tune_tier(base, tier2, round(left * 7 / 11), self.rng.randrange(1 << 30))
+            if self.best_d is not None and self.best_d["source"] == eng:
+                base = dict(self.best_d)
+            self.tune_tier(base, TIER3, self.budget - len(self.trace), self.rng.randrange(1 << 30))
+        except _BudgetSpent:
+            pass
+        self.trace += [self.best] * (self.budget - len(self.trace))
+        return self.trace
+
+
+def staged(lut, budget, seed, **_):
+    """Staged tuner: engine first (9 tries), then 7/11 of the rest on the engine's own
+    knobs, then the rest on fill and throttle (7 and 4 tries at budget 20)."""
+    return Staged(lut, budget, seed).run()
+
+
 def run_kernel(args):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -292,7 +391,8 @@ def run_kernel(args):
         ref = {"prefetch_off": f_off.result(), "default_hint": f_def.result()}
     tuner_fns = (("carbs", tuners.carbs, {"bootstrap": False}),
                  ("random", tuners.random_search, {}),
-                 ("hillclimb", tuners.hill_climb, {}))
+                 ("hillclimb", tuners.hill_climb, {}),
+                 ("staged", staged, {}))
     # one slot per (tuner, seed), filled as runs finish; seed order is kept
     results = {name: [None] * args.seeds for name, _, _ in tuner_fns}
     save_lock = threading.Lock()
@@ -323,7 +423,7 @@ def run_kernel(args):
         results[name][seed] = fn(KnobLUT(sim), args.budget, seed, **kw)
         save()
 
-    # Each tuner run is sequential (every step depends on the last), but the 3 x seeds
+    # Each tuner run is sequential (every step depends on the last), but the 4 x seeds
     # runs are independent, so they run side by side, up to --jobs at once.
     with ThreadPoolExecutor(max(1, args.jobs)) as ex:
         futs = [ex.submit(tune, name, fn, kw, seed)
@@ -353,7 +453,7 @@ def run_kernel(args):
 
 def summarize(directory):
     files = sorted(Path(directory).glob("*.json"))
-    hdr = f"{'kernel':20s} {'off':>9s} {'default':>9s} {'best':>9s} | speedup over off:  {'CARBS':>7s} {'random':>7s} {'hillcl':>7s} | {'best vs default':>15s}  best hint"
+    hdr = f"{'kernel':20s} {'off':>9s} {'default':>9s} {'best':>9s} | speedup over off:  {'CARBS':>7s} {'random':>7s} {'hillcl':>7s} {'staged':>7s} | {'best vs default':>15s}  best hint"
     print(hdr)
     rows = []
     for f in files:
@@ -370,7 +470,7 @@ def summarize(directory):
         best = d["best"]["cycles"]
         rows.append((d["kernel"], off, dflt, best, sp, d["best"]["hint"]))
         print(f"{d['kernel']:20s} {off:9.0f} {dflt:9.0f} {best:9.0f} |                    "
-              f"{sp['carbs']:7.3f} {sp['random']:7.3f} {sp['hillclimb']:7.3f} | {dflt / best:14.3f}x  {d['best']['hint']}")
+              f"{sp['carbs']:7.3f} {sp['random']:7.3f} {sp['hillclimb']:7.3f} {sp.get('staged', float('nan')):7.3f} | {dflt / best:14.3f}x  {d['best']['hint']}")
     return rows
 
 

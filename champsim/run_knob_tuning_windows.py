@@ -25,7 +25,7 @@ Examples (PowerShell, from the repo root):
 Parallelism: --trace-jobs traces are tuned at once, and each runs up to --jobs
 simulations at once (its tuner runs side by side, or its exhaustive sweep). By
 default the two multiply to about the number of CPUs: without --exhaustive each
-trace gets 3 x --seeds slots (one per tuner run) and the rest go to more traces;
+trace gets 4 x --seeds slots (one per tuner run) and the rest go to more traces;
 with --exhaustive one trace at a time gets every CPU. Each trace's output goes to
 <out>/<kernel>.log.
 
@@ -441,13 +441,14 @@ def plot(rows, out_png):
         ("carbs", "CARBS"),
         ("random", "random"),
         ("hillclimb", "hill-climb"),
+        ("staged", "staged"),
         ("best", "best found"),
     ]
-    width = 0.16
+    width = 0.13
     fig, ax = plt.subplots(figsize=(max(6, 1.3 * len(rows)), 4.5))
     for i, (key, label) in enumerate(series):
         ax.bar(
-            [x + (i - 2) * width for x in range(len(rows))],
+            [x + (i - 2.5) * width for x in range(len(rows))],
             [r.get(key, float("nan")) for r in rows],
             width,
             label=label,
@@ -517,7 +518,7 @@ def main():
         "--jobs",
         type=int,
         default=None,
-        help="simulations at once per trace (default: 3 x --seeds, or all CPUs with --exhaustive)",
+        help="simulations at once per trace (default: 4 x --seeds, or all CPUs with --exhaustive)",
     )
     parser.add_argument(
         "--trace-jobs",
@@ -624,7 +625,7 @@ def main():
         os.environ, PYTHONPATH=str(ROOT)
     )  # knob_carbs.py imports flagbench.tuners from the repo root
     ncpu = os.cpu_count() or 4
-    jobs = args.jobs or (ncpu if args.exhaustive else min(ncpu, 3 * args.seeds))
+    jobs = args.jobs or (ncpu if args.exhaustive else min(ncpu, 4 * args.seeds))
     trace_jobs = args.trace_jobs or max(1, ncpu // jobs)
     trace_jobs = min(trace_jobs, len(traces))
     print(
