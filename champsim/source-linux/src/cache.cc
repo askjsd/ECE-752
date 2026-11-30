@@ -328,16 +328,19 @@ bool CACHE::handle_miss(const tag_lookup_type& handle_pkt)
 
   auto mshr_pkt = mshr_and_forward_packet(handle_pkt);
 
-  // check mshr
-  auto fill_entry = std::find_if(std::begin(MSHR), std::end(MSHR), matches_address(handle_pkt.address));
-  bool mshr_full = (MSHR.size() == MSHR_SIZE);
+  // Search each queue against its own end iterator.
+  const auto matches = matches_address(handle_pkt.address);
+  const auto mshr_entry = std::find_if(MSHR.begin(), MSHR.end(), matches);
+  auto* fill_entry = mshr_entry == MSHR.end() ? nullptr : &*mshr_entry;
+  const bool mshr_full = MSHR.size() == MSHR_SIZE;
 
-  // check inflight fills
-  if (fill_entry == MSHR.end()) {
-    fill_entry = std::find_if(inflight_fills.begin(), inflight_fills.end(), matches_address(handle_pkt.address));
+  if (fill_entry == nullptr) {
+    const auto pending_fill = std::find_if(inflight_fills.begin(), inflight_fills.end(), matches);
+    if (pending_fill != inflight_fills.end())
+      fill_entry = &*pending_fill;
   }
 
-  if (fill_entry != inflight_fills.end()) // miss or fill already inflight
+  if (fill_entry != nullptr) // miss or fill already inflight
   {
     if (fill_entry->type == access_type::PREFETCH && handle_pkt.type != access_type::PREFETCH) {
       // Mark the prefetch as useful
@@ -371,6 +374,22 @@ bool CACHE::handle_miss(const tag_lookup_type& handle_pkt)
   sim_stats.misses.increment(std::pair{handle_pkt.type, handle_pkt.cpu});
 
   return true;
+}
+
+bool CACHE::has_pending_request(champsim::address module_addr) const
+{
+  auto matches = [this, module_addr](const auto& entry) {
+    const auto addr = virtual_prefetch ? entry.v_address : entry.address;
+    return champsim::block_number{addr} == champsim::block_number{module_addr};
+  };
+  auto contains = [&matches](const auto& queue) {
+    return std::any_of(queue.begin(), queue.end(), matches);
+  };
+  const bool queued = contains(internal_PQ) || contains(inflight_tag_check);
+  if (queued || contains(translation_stash)) {
+    return true;
+  }
+  return contains(MSHR) || contains(inflight_fills);
 }
 
 bool CACHE::handle_write(const tag_lookup_type& handle_pkt)
@@ -584,9 +603,12 @@ bool CACHE::prefetch_line(champsim::address pf_addr, bool fill_this_level, uint3
   pf_packet.type = access_type::PREFETCH;
   pf_packet.pf_metadata = prefetch_metadata;
   pf_packet.cpu = cpu;
+  // Virtual-only mode, hard-wired (see identity_mapped() in ooo_cpu.cc): physical ==
+  // virtual, so every prefetch, including the L1I's virtual prefetches, is already
+  // translated and never goes through a TLB or the page walker. Keep it this way.
   pf_packet.address = pf_addr;
-  pf_packet.v_address = virtual_prefetch ? pf_addr : champsim::address{};
-  pf_packet.is_translated = !virtual_prefetch;
+  pf_packet.v_address = pf_addr;
+  pf_packet.is_translated = true;
 
   internal_PQ.emplace_back(pf_packet, true, !fill_this_level);
   ++sim_stats.pf_issued;

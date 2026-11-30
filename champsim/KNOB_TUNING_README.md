@@ -6,14 +6,22 @@ Everything here is for the **Linux** setup. If you haven't set up Linux yet, do
 ## What this is
 
 - `champsim/modules/prefetcher/knobbed/` is a tunable L1D prefetcher (an external ChampSim module).
-- `champsim/knob_carbs.py` lets CARBS, random search and hill climbing tune its knobs.
+- `champsim/knob_carbs.py` lets CARBS, random search, hill climbing and a staged tuner tune its knobs.
 - It runs on the small kernels in `flagbench/` and on 10 memory-bound SPEC CPU 2017 traces.
 
-Knobs (v2 space, 12 bits, 2,305 distinct configs): `source` (off / nextline / stride / markov),
+Knobs (v3 space, 13 bits, 2,305 distinct configs): `source` (off / nextline / stride / markov; one bit
+per engine, highest wins, so each engine is one bit flip away),
 `trigger` (tagged / access), `level` (0-7 aggressiveness ladder = distance + degree), `fill` policy
 (always L1D / gated low / gated high / always L2), `throttle`, `confirm` (1-2), `fallback`, and `insert`
 (prefetch fills at MRU or LRU). The ladder and fill fields use Gray code so neighbours differ by one bit.
 Details: [modules/prefetcher/knobbed/README.md](modules/prefetcher/knobbed/README.md).
+
+v3 replaced v2's 2-bit `source` field, where `markov` was both bits set. CARBS learns each bit on
+its own, and setting either bit alone gives next-line or stride, which do nothing on a linked
+list, so CARBS never found Markov: on pfbench `chase`/`jump` its median was 1.00x while the best
+config (Markov) gave 5.1-5.4x. The SPEC results below were measured with v2; `knob_carbs_v2.py`
+decodes them. "best" now also considers the two reference runs (prefetch off and the module
+default), so it is never worse than either.
 
 ## Results
 
@@ -81,6 +89,78 @@ one short trace window per workload; 2 seeds is too few to rank tuners; the "pre
 reference here only disables the L1D prefetcher (L1I next-line stays on);
 in v1 numeric knobs were plain binary bits (v2 uses Gray code); the LLC is 1 MB, which inflates LLC MPKI.
 
+**D. Knob sensitivity (v3, pfbench, 58 traces).** Each bit was flipped one at a time from 5
+starting configs per trace (module default, best found, 3 random), 3,770 flips in all.
+Effect = mean |ln(cycles after / cycles before)|; weight = effect / largest effect.
+The weights are hardcoded as `KNOB_WEIGHTS` in `knob_carbs.py`; no tuner uses them yet.
+
+| bit | knob | weight | flips with <0.5% change | flips with >5% change | traces where it matters (>2%) |
+|---|---|---|---|---|---|
+| 2 | source: markov | 1.00 | 27% | 52% | 51/58 |
+| 10 | confirm | 0.87 | 37% | 45% | 41/58 |
+| 11 | fallback | 0.58 | 38% | 37% | 45/58 |
+| 7 | fill, Gray bit 0 | 0.42 | 69% | 17% | 30/58 |
+| 1 | source: stride | 0.39 | 60% | 28% | 35/58 |
+| 9 | throttle | 0.39 | 66% | 26% | 35/58 |
+| 5 | level, Gray bit 1 | 0.38 | 54% | 19% | 35/58 |
+| 6 | level, Gray bit 2 | 0.37 | 56% | 23% | 39/58 |
+| 8 | fill, Gray bit 1 | 0.22 | 68% | 15% | 24/58 |
+| 4 | level, Gray bit 0 | 0.17 | 60% | 15% | 27/58 |
+| 0 | source: nextline | 0.11 | 90% | 8% | 18/58 |
+| 12 | insert | 0.04 | 76% | 6% | 5/58 |
+| 3 | trigger | 0.03 | 83% | 2% | 5/58 |
+
+Trigger and insert are nearly dead moves. Low source-bit weights are partly the encoding:
+under stride or markov, flipping a lower source bit changes nothing.
+
+**Weighted CARBS test (did not help).** Two variants, with weights cross-validated (each
+trace used weights measured on the other half of the traces), 58 traces x 5 seeds, budget 20:
+"credit" shares each update among the bits involved in proportion to their weight;
+"sample" also copies light bits from the best config so far most of the time.
+
+| tuner | slower than best known @5 / @10 / @20 tries | speedup over off @20 |
+|---|---|---|
+| random | 18.5% / 12.0% / 8.4% | 1.331x |
+| CARBS | 25.0% / 14.6% / 6.9% | 1.350x |
+| CARBS, weighted credit | 25.1% / 20.0% / 8.6% | 1.329x |
+| CARBS, weighted credit + sampling | 36.1% / 21.5% / 10.1% | 1.311x |
+
+Both weighted versions are worse than plain CARBS (sampling: worse on 17 traces, better on
+2, within 1% on 39), with the largest losses on chase and jump (about 0.76-0.81x).
+Likely reasons: CARBS changes many bits per try, so a light bit rarely wastes a try on its
+own; and a high weight means "changes cycles a lot", which includes changing them for the
+worse, not "is worth changing".
+
+**E. Staged tuner (`staged`, runs with the others).** Tunes the knobs in tiers instead of
+all 13 bits at once:
+
+1. Engine (9 tries): off once; nextline at level 1 and 5; stride and markov each at three
+   spread-out settings (level 3 confirm=1; level 6 confirm=1 fallback on; level 1
+   confirm=2). The best engine is locked.
+2. That engine's own knobs (7 tries at budget 20): bit CARBS on level, plus confirm and
+   fallback for stride/markov, starting from the engine's best probe.
+3. Fill and throttle (the remaining 4 tries): bit CARBS.
+
+Trigger and insert stay at the module default. Same test as D (58 traces x 5 seeds,
+budget 20):
+
+| tuner | slower than best known @5 / @10 / @20 tries | speedup over off @20 |
+|---|---|---|
+| random | 19.1% / 12.5% / 9.0% | 1.331x |
+| CARBS | 25.6% / 15.2% / 7.4% | 1.350x |
+| staged | 36.8% / 3.1% / 1.8% | 1.425x |
+
+Staged beats CARBS on 22 traces, loses on 2 (`stride_zigzag_4_2` 0.87x, `fill_random`
+0.98x), and is within 1% on 34. The big gains are on jump and chase (1.33-1.75x), which need
+markov with the right level and confirm together. It starts slowest (its first 9 tries
+are the fixed engine probes) and passes everything by try 10.
+
+Caveats: the engine probes were chosen after an earlier version (default settings plus
+random draws) locked the wrong engine on jump/chase, because markov does nothing there
+with confirm=2. They are generic settings, but they were picked looking at these traces,
+so check staged on traces it has not seen (e.g. SPEC) before trusting the margin. Most of
+the gain comes from tier 1 (3.1% after 10 tries); tiers 2 and 3 take it to 1.8%.
+
 ## How to run it (step by step)
 
 All commands run from the repo root (`ece 752/`). Steps 1-3 are one-time setup.
@@ -101,16 +181,23 @@ All commands run from the repo root (`ece 752/`). Steps 1-3 are one-time setup.
    Look for the line `CPU 0 cumulative IPC: ... cycles: N`. Lower cycles is better.
    The last `[knobbed ...]` line shows accuracy, coverage and timeliness.
 
-5. Tune the knobs on one trace with CARBS, random search and hill climbing
+5. Tune the knobs on one trace with CARBS, random search, hill climbing and the staged tuner
    (writes a JSON file with every result):
    `$PY champsim/knob_carbs.py --kernel mykernel --trace sample.trace --out champsim/results/knob-carbs/mykernel.json --budget 30 --seeds 2`
 
-   Add `--exhaustive --jobs 8` to first simulate all 2,305 distinct configs (ground truth); the tuners then
-   run against that table for free. That is about 2,300 simulations per trace.
+   Add `--exhaustive` to first simulate all 2,305 distinct configs (ground truth); the tuners then
+   run against that table for free. That is about 2,300 simulations per trace (154 s on 24 threads for
+   a 100K-instruction pfbench trace).
+
+   `--jobs` (default: all CPUs) sets how many simulations run at once: the exhaustive sweep uses all of
+   them, and the 4 tuners x `--seeds` runs go side by side. Results do not depend on `--jobs`. If
+   `--warmup` + `--sim` is longer than the trace, both are scaled down to fit, so ChampSim never replays
+   a short trace.
 
 6. Print the results table for a whole folder:
    `$PY champsim/knob_carbs.py --summarize champsim/results/knob-carbs`
-   (saved results: `champsim/results/knob-carbs/` and `knob-carbs-spec/` are v1; `knob-carbs-spec-v2/` is v2)
+   (saved results: `champsim/results/knob-carbs/` and `knob-carbs-spec/` are v1; `knob-carbs-spec-v2/` is v2;
+   new runs are v3. A results file of another encoding is never reused as a cache.)
 
 ### Reproduce the SPEC results
 
@@ -155,8 +242,10 @@ It does not compile or trace benchmarks: it takes ChampSim traces you already ha
    `python -m pip install numpy matplotlib`
 2. Run it from the repo root (the first run builds, which takes a few minutes):
    `python champsim\run_knob_tuning_windows.py --trace C:\traces\605.mcf_s-1554B.champsimtrace.xz`
-3. Options: several traces (`--trace a.xz b.xz`), `--budget` and `--seeds` for the search, `--exhaustive --jobs 8` for the
-   ground-truth sweep, `--rebuild`, `--skip-tests`, `--no-plots`, and `--report-only <results folder>` to print the table
+3. Options: several traces (`--trace a.xz b.xz`), `--budget` and `--seeds` for the search, `--exhaustive` for the
+   ground-truth sweep, `--trace-jobs` (traces tuned at once) and `--jobs` (simulations at once per trace). By default
+   they multiply to about the CPU count: 3 x `--seeds` simulations per trace and the rest spent on more traces, or one
+   trace at a time on every CPU with `--exhaustive`. Each trace logs to `<out>/<kernel>.log`. Also `--rebuild`, `--skip-tests`, `--no-plots`, and `--report-only <results folder>` to print the table
    and draw `speedup.png` for existing results (this mode works on any OS and was tested on Linux).
 
 What differs from Linux, and what could still go wrong:
