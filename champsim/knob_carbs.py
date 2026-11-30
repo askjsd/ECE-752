@@ -167,6 +167,82 @@ def all_canonical():
 DEFAULT_ID = pack(dict(source=2, trigger=0, level=1, fill=1, throttle=1, confirm=1, fallback=0, insert=0))
 
 
+# The knobs as the multi-value tuner sees them: (field, number of options, ordered).
+# Values are the field values of fields()/pack(), so a sampled dict packs straight to an id.
+KNOBS = (("source", 4, False), ("trigger", 2, False), ("level", 8, True), ("fill", 4, True),
+         ("throttle", 2, False), ("confirm", 2, False), ("fallback", 2, False), ("insert", 2, False))
+
+
+def carbs_multi(lut, budget, seed, knobs=KNOBS, base=None, neighbours=0.0,
+                eta=0.9, h=5, gamma=0.9, eps=0.005, k=None):
+    """CARBS with multi-value knobs (Li, Gao and Wong, the multi-value extension).
+
+    Each knob j with M options keeps a probability vector P_j (sums to 1, starts
+    uniform) instead of one probability per bit. A try draws one option per knob from
+    P_j; the k knobs whose largest probability is highest take that option instead
+    (the multi-value form of CARBS forcing its top-k flags on). Updates follow
+    flagbench's binary CARBS (Case 1 / Case 2, history h, decay gamma, threshold eps)
+    with the paper's rule: the selected option m* is "enabled" and gets step*R, every
+    other option gets -step*R/(M-1), so P_j still sums to 1. For M = 2 this is exactly
+    the binary update.
+
+    neighbours > 0 (ordered knobs only, i.e. level and fill): the options next to m*
+    get `neighbours` times m*'s share, so level 5 and 6 learn from each other the way
+    their shared Gray-code bits did. 0 is the paper's rule.
+
+    knobs/base let a caller tune a subset (e.g. one tier of a staged search): fields not
+    in `knobs` are taken from `base`. Every evaluation counts, repeats included.
+    Returns the best-so-far trace, like flagbench's tuners."""
+    rng = np.random.default_rng(seed)
+    k = max(1, round(0.1 * len(knobs))) if k is None else k
+    P = [np.full(m, 1.0 / m) for _, m, _ in knobs]
+
+    def target(j, opt):
+        """Share of an update that each option of knob j gets when opt is selected."""
+        _, m, ordered = knobs[j]
+        t = np.zeros(m)
+        t[opt] = 1.0
+        if ordered and neighbours:
+            for o in (opt - 1, opt + 1):
+                if 0 <= o < m:
+                    t[o] = neighbours
+        return t / t.sum()
+
+    def nudge(j, opt, delta):
+        t = target(j, opt)
+        m = len(t)
+        P[j] += delta * (t - (1.0 - t) / (m - 1))  # sums to 0; paper's rule when t is one-hot
+        np.clip(P[j], 0.0, 1.0, out=P[j])
+        P[j] /= P[j].sum()
+
+    best, best_t, trace, hist = math.inf, math.inf, [], []
+    while len(trace) < budget:
+        top = set(np.argsort([-p.max() for p in P], kind="stable")[:k].tolist())
+        opts = [int(np.argmax(P[j])) if j in top else int(rng.choice(len(P[j]), p=P[j]))
+                for j in range(len(knobs))]
+        d = dict(base or {})
+        d.update({name: o for (name, _, _), o in zip(knobs, opts)})
+        t = lut.evaluate(pack(d))
+        if t is not None and t < best:
+            best = t
+        trace.append(best)
+        if t is None:
+            continue
+        for i, (po, pt) in enumerate(reversed(hist[-h:]), start=1):
+            lr = eta * gamma ** (i - 1)
+            if abs(t - pt) / pt > eps:  # Case 1: move toward the faster of the two
+                R = pt / t if t < pt else -t / pt
+                sel = [j for j in range(len(knobs)) if opts[j] != po[j]]
+            else:  # Case 2: no real difference; push the shared settings away
+                R = -t / (best_t if math.isfinite(best_t) else t)
+                sel = [j for j in range(len(knobs)) if opts[j] == po[j]]
+            for j in sel:
+                nudge(j, opts[j], lr / len(sel) * R)
+        hist.append((opts, t))
+        best_t = min(best_t, t)
+    return trace
+
+
 RECORD_BYTES = 64  # one ChampSim input_instr
 
 
@@ -319,7 +395,18 @@ class Staged:
         return t
 
     def tune_tier(self, base, knobs, tries, seed):
-        """Bit CARBS (flagbench) over `knobs`; every other field comes from `base`."""
+        """Multi-value CARBS over `knobs`: level (8 options) and fill (4) each keep one
+        probability per option; every other field comes from `base`."""
+        outer = self
+
+        class Tier:
+            def evaluate(s, cid):
+                return outer.eval(fields(cid))
+
+        carbs_multi(Tier(), tries, seed, knobs=[(f, 1 << nb, g) for f, nb, g in knobs], base=base)
+
+    def tune_tier_bits(self, base, knobs, tries, seed):
+        """Bit CARBS (flagbench) over `knobs`, as on main; kept for comparison."""
         n = sum(nb for _, nb, _ in knobs)
         outer = self
 
@@ -371,7 +458,8 @@ class Staged:
 
 def staged(lut, budget, seed, **_):
     """Staged tuner: engine first (9 tries), then 7/11 of the rest on the engine's own
-    knobs, then the rest on fill and throttle (7 and 4 tries at budget 20)."""
+    knobs, then the rest on fill and throttle (7 and 4 tries at budget 20). On this
+    branch tiers 2 and 3 use multi-value CARBS (carbs_multi) instead of bit CARBS."""
     return Staged(lut, budget, seed).run()
 
 

@@ -161,6 +161,27 @@ with confirm=2. They are generic settings, but they were picked looking at these
 so check staged on traces it has not seen (e.g. SPEC) before trusting the margin. Most of
 the gain comes from tier 1 (3.1% after 10 tries); tiers 2 and 3 take it to 1.8%.
 
+**F. Branch `carbs-multivalue`: staged with multi-value CARBS in its tiers.** The paper's
+multi-value extension of CARBS (`carbs_multi`): level (8 options) and fill (4) keep one
+probability per option, starting uniform, instead of being split into Gray-code bits. The
+selected option gets step*R and every other option -step*R/(M-1). On this branch the
+staged tuner uses it for tiers 2 and 3 (tier 1 is unchanged). Same test as E:
+
+| tuner | slower than best known @5 / @10 / @20 tries | speedup over off @20 |
+|---|---|---|
+| CARBS | 25.6% / 15.2% / 7.4% | 1.350x |
+| staged, bit CARBS in tiers (main) | 36.8% / 3.1% / 1.8% | 1.425x |
+| staged, multi-value CARBS in tiers (this branch) | 36.8% / 3.3% / 1.6% | 1.427x |
+| multi-value CARBS on its own, all 8 knobs | 29.8% / 27.3% / 15.2% | 1.259x |
+
+Multi-value staged beats CARBS on 24 traces and loses on 1, and fixes main's worst trace
+(`stride_zigzag_4_2`, 1.14x better than bit-CARBS staged); otherwise it is within about 2%
+of main's staged. Multi-value CARBS on its own (not on this branch's tuner list; the
+function takes all 8 knobs by default) is worse than bit CARBS, mostly on jump/chase: the
+bit encoding draws markov half the time, a uniform start only a quarter, and 20 tries are
+too few to learn 8 level options from scratch. Inside staged the engine is already locked,
+so that does not matter.
+
 ## How to run it (step by step)
 
 All commands run from the repo root (`ece 752/`). Steps 1-3 are one-time setup.
