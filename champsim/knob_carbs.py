@@ -1006,7 +1006,7 @@ def main():
     )
     ap.add_argument(
         "--region-manifest",
-        help="compiler-generated JSON manifest of static code-PC regions",
+        help="JSON manifest of static code-PC regions",
     )
     ap.add_argument(
         "--max-regions",

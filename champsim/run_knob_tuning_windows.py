@@ -23,6 +23,10 @@ Examples (PowerShell, from the repo root):
   python champsim\run_knob_tuning_windows.py --all --auto-hierarchy --trace-jobs 4 --jobs 6
   python champsim\run_knob_tuning_windows.py --trace C:\traces\program.trace --region-manifest C:\traces\program.regions.json
 
+For FlagBench region tests on Windows, use flagbench\run_region_tuning.ps1;
+it compiles a kernel, records the PIN runtime image base, creates a static PE
+function manifest, and invokes this runner.
+
 Parallelism: --trace-jobs traces are tuned at once, and each runs up to --jobs
 simulations at once (its tuner runs side by side, or its exhaustive sweep). By
 default the two multiply to about the number of CPUs: without --exhaustive each
@@ -547,7 +551,7 @@ def main():
     )
     parser.add_argument(
         "--region-manifest",
-        help="compiler-generated JSON manifest of static code-PC regions; only valid with one matching trace",
+        help="JSON manifest of static code-PC regions; only valid with one matching trace",
     )
     parser.add_argument(
         "--max-regions",

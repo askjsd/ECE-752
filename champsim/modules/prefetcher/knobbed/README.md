@@ -89,10 +89,10 @@ matching region wins within each address domain. PC-region hints are evaluated
 with four consecutive demand data accesses in a new region before the prefetcher
 switches to it, preventing brief instruction-PC transitions from churning hints.
 
-## Compiler-neutral program regions
+## Program-region manifests
 
-The tuner can consume a compiler-generated JSON sidecar, so region discovery does
-not depend on a ChampSim trace. The compiler/frontend describes C functions,
+The tuner consumes a static JSON sidecar, so region discovery does not depend on
+a ChampSim trace. A compiler/frontend can describe C functions,
 loops, or distinguishable blocks using the final executable's half-open PC ranges,
 static memory-operation counts, and lexical parent/nesting. Example:
 
@@ -120,14 +120,33 @@ default hard cap of 8. This scales small programs down rather than assigning
 `memory_ops * 2^min(loop_depth, 8)`, then frozen for the whole tuning run; no new
 locations are added later.
 
-Run the region-aware tuner on one matching trace:
+For native Windows FlagBench kernels, this repository includes a producer and
+end-to-end workflow. [make_pe_region_manifest.py](../../../make_pe_region_manifest.py)
+reads x64 PE function ranges from the executable's exception table and counts
+static memory-access instructions from `llvm-objdump`. The PIN tracer records
+the executable's runtime image base; the producer relocates the static ranges
+into the low-32-bit PC address space stored in the ChampSim trace. It checks
+that the trace contains PCs in the executable, but that check does not affect
+region selection. The producer emits function ranges plus nested loop-like
+ranges inferred from static backward branches; crossing intervals are omitted.
+These are machine-code regions, not source-level loop annotations.
+
+Run the [FlagBench region workflow](../../../../flagbench/run_region_tuning.ps1)
+for the stencil test from the repository root in PowerShell:
 
 ```powershell
-python .\champsim\run_knob_tuning_windows.py `
-  --trace C:\traces\program.trace `
-  --region-manifest C:\traces\program.regions.json `
-  --out .\champsim\results\program-regions
+$env:PIN_ROOT = "C:\path\to\your\pin-installation"
+.\flagbench\run_region_tuning.ps1 -Kernel k_stencil
 ```
+
+The script writes the executable, trace, image map, manifest, and results under
+`C:\flagbench-region-tuning\k_stencil`. It builds a separate region-aware PIN
+tracer and includes both `flagbench\kernels` and `flagbench\include` when
+compiling the kernel. It emits PDB debug symbols and starts tracing at `main`,
+so trace regions cover the workload rather than process startup. Change
+`-Kernel` to
+`k_ptrchase`, `k_reduce`, or
+`k_multistage_gemm` to test another memory kernel.
 
 Each selected region gets its own 12-bit prefetch hint search; insertion is
 fixed to MRU because insertion is cache-wide, not region-local. A later hoist

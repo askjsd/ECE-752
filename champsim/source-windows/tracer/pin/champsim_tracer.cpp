@@ -43,6 +43,7 @@ static std::atomic<bool> tracingActive(false);
 static std::atomic<bool> foundStartSymbol(false);
 static std::atomic<bool> foundStopSymbol(false);
 static std::atomic<bool> mainImageLoaded(false);
+static ADDRINT mainSymbolAddress(0);
 
 std::ofstream outfile;
 std::mutex outfile_mutex;
@@ -62,6 +63,9 @@ KNOB<std::string> KnobStartSymbol(KNOB_MODE_WRITEONCE, "pintool", "start_symbol"
                                   "Symbol name to start tracing (e.g., 'main' or '_Z4testv'). If specified `-s` argument is ignored.");
 
 KNOB<std::string> KnobStopSymbol(KNOB_MODE_WRITEONCE, "pintool", "stop_symbol", "", "Symbol name to stop tracing (optional)");
+
+KNOB<std::string> KnobImageMapFile(KNOB_MODE_WRITEONCE, "pintool", "image_map_file", "",
+                                   "Write the main executable path, runtime base, and main address to this file");
 
 /* ===================================================================== */
 // Utilities
@@ -196,6 +200,8 @@ VOID ImageLoad(IMG img, VOID* v)
 
     if (RTN_Valid(rtn)) {
       foundStartSymbol.store(true);
+      if (IMG_IsMainExecutable(img))
+        mainSymbolAddress = RTN_Address(rtn);
       RTN_Open(rtn);
       // Insert call at function entry
       RTN_InsertCall(rtn, IPOINT_BEFORE, (AFUNPTR)StartTracing, IARG_INST_PTR, IARG_END);
@@ -223,6 +229,22 @@ VOID ImageLoad(IMG img, VOID* v)
   }
 
   if (IMG_IsMainExecutable(img)) {
+    if (!KnobImageMapFile.Value().empty()) {
+      std::ofstream image_map(KnobImageMapFile.Value().c_str(), std::ios_base::trunc);
+      if (!image_map) {
+        std::cerr << "[PIN] ERROR: Could not write image map file: " << KnobImageMapFile.Value() << std::endl;
+        PIN_ExitApplication(1);
+        return;
+      }
+      image_map << IMG_Name(img) << '\t' << std::hex << IMG_LowAddress(img) << '\t'
+                << mainSymbolAddress << '\n';
+      if (!image_map) {
+        std::cerr << "[PIN] ERROR: Failed writing image map file: " << KnobImageMapFile.Value() << std::endl;
+        PIN_ExitApplication(1);
+        return;
+      }
+    }
+
     bool exit = false;
     if (!KnobStartSymbol.Value().empty() && !foundStartSymbol.load()) {
       std::cerr << "[PIN] ERROR: Trace start symbol '" << KnobStartSymbol.Value() << "' not found!" << std::endl;

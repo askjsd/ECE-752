@@ -4,3 +4,5 @@ TOOL_ROOTS := champsim_tracer
 include $(CONFIG_ROOT)/makefile.config
 include $(TOOLS_ROOT)/Config/makefile.default.rules
 
+$(OBJDIR)champsim_tracer_regions$(OBJ_SUFFIX): champsim_tracer.cpp
+
