@@ -617,12 +617,24 @@ def run_kernel_regions(args, sim, ref, records, out):
     per_region_budgets = [base + (i < extra) for i in range(len(selected))]
 
     def tune_one(
-        name, fn, kw, seed, hoist_policies, starting_hints, starting_removed
+        name,
+        fn,
+        kw,
+        seed,
+        hoist_policies,
+        starting_hints,
+        starting_removed,
+        starting_cycles=None,
     ):
         hints = dict(starting_hints)
         removed = set(starting_removed)
         trace = []
-        last_lut = None
+        # Cycles of the current region map. A region's new hint is kept only if it
+        # beats this; otherwise a later seed (which starts from the previous seed's
+        # map) or a later region could replace a good hint with a worse one.
+        current_cycles = starting_cycles
+        if current_cycles is None:
+            current_cycles = simulate_region_map(sim, selected, hints, removed)
         for index, region in enumerate(selected):
             if region.id in removed:
                 continue
@@ -640,13 +652,9 @@ def run_kernel_regions(args, sim, ref, records, out):
                 **kw,
             )
             trace.extend(portion)
-            if lut.best_hint is not None:
+            if lut.best_hint is not None and lut.best_cycles < current_cycles:
                 hints[region.id] = lut.best_hint
-            last_lut = lut
-        if last_lut is None:
-            current_cycles = simulate_region_map(sim, selected, hints, removed)
-        else:
-            current_cycles = last_lut.best_cycles
+                current_cycles = lut.best_cycles
         if current_cycles is None or not math.isfinite(current_cycles):
             raise RuntimeError(
                 f"{name} seed {seed}: no valid region configuration was simulated"
@@ -770,6 +778,7 @@ def run_kernel_regions(args, sim, ref, records, out):
         policies = {}
         group_hints = {region.id: default_hint for region in selected}
         group_removed = set()
+        group_cycles = None  # simulated at the start of the first seed
         for child in selected:
             parent_id = nearest_selected_parent(child, selected, all_regions)
             parent = (
@@ -784,10 +793,18 @@ def run_kernel_regions(args, sim, ref, records, out):
             )
         for seed in range(args.seeds):
             state = tune_one(
-                name, fn, kw, seed, policies, group_hints, group_removed
+                name,
+                fn,
+                kw,
+                seed,
+                policies,
+                group_hints,
+                group_removed,
+                group_cycles,
             )
             group_hints = dict(state["hints"])
             group_removed = set(state["removed"])
+            group_cycles = state["cycles"]
             results[name][seed] = state["trace"]
             final_runs.append(
                 {
