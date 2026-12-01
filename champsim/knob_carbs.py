@@ -60,6 +60,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -279,6 +280,7 @@ class Simulator:
                     flush=True,
                 )
         self.runs = 0
+        self.started = 0
         self.lock = threading.Lock()
         self.inflight = {}  # key -> Event set when that simulation finishes
 
@@ -310,6 +312,15 @@ class Simulator:
                     f"Concurrent ChampSim simulation failed for key {key}"
                 )
             return cycles
+        with self.lock:
+            self.started += 1
+            run_number = self.started
+        started_at = time.perf_counter()
+        print(
+            f"{Path(self.trace).name}: starting simulation {run_number} "
+            f"({key}; warmup={self.warmup:,}, sim={self.sim:,})",
+            flush=True,
+        )
         region_path = None
         try:
             env = dict(os.environ, KNOBBED_HINT=hint, KNOBBED_INSERT=insert)
@@ -361,7 +372,14 @@ class Simulator:
             cycles = float(m.group(1))
             with self.lock:
                 self.runs += 1
+                completed = self.runs
                 self.cache[key] = cycles
+            elapsed = time.perf_counter() - started_at
+            print(
+                f"{Path(self.trace).name}: simulation {run_number} complete "
+                f"({completed} completed; {cycles:.0f} cycles; {elapsed:.1f}s)",
+                flush=True,
+            )
             return cycles
         finally:
             if region_path is not None:

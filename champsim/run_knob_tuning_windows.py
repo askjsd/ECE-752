@@ -31,8 +31,8 @@ Parallelism: --trace-jobs traces are tuned at once, and each runs up to --jobs
 simulations at once (its tuner runs side by side, or its exhaustive sweep). By
 default the two multiply to about the number of CPUs: without --exhaustive each
 trace gets 4 x --seeds slots (one per tuner run) and the rest go to more traces;
-with --exhaustive one trace at a time gets every CPU. Each trace's output goes to
-<out>/<kernel>.log.
+with --exhaustive one trace at a time gets every CPU. Each trace's output is
+streamed to the console and written to <out>/<kernel>.log.
 
 If --warmup-instructions + --sim-instructions is longer than a trace, knob_carbs.py
 scales both down to fit, so ChampSim never replays a short trace.
@@ -101,6 +101,25 @@ def command_path(name, hint):
 def run_stage(label, args, cwd=None, env=None):
     print(f"\n== {label}", flush=True)
     subprocess.run([str(a) for a in args], cwd=cwd, env=env, check=True)
+
+
+def run_tuner_with_live_output(command, env, log, kernel):
+    with open(log, "w", encoding="utf-8") as log_file:
+        with subprocess.Popen(
+            command,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        ) as process:
+            if process.stdout is None:
+                raise RuntimeError(f"Could not capture tuner output for {kernel}")
+            for line in process.stdout:
+                log_file.write(line)
+                log_file.flush()
+                print(f"[{kernel}] {line}", end="", flush=True)
+            return process.wait()
 
 
 def copy_overwrite_readonly(src, dst):
@@ -720,13 +739,9 @@ def main():
             ),
         ]
         log = output / f"{kernel}.log"
-        with open(log, "w", encoding="utf-8") as f:
-            rc = subprocess.run(
-                [str(a) for a in cmd],
-                env=env,
-                stdout=f,
-                stderr=subprocess.STDOUT,
-            ).returncode
+        rc = run_tuner_with_live_output(
+            [str(a) for a in cmd], env, log, kernel
+        )
         if rc:
             raise RuntimeError(f"exit {rc}, see {log}")
         return f"{kernel} ({sim_exe.name})"

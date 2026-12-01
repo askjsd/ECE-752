@@ -141,9 +141,10 @@ $env:PIN_ROOT = "C:\path\to\your\pin-installation"
 
 The script writes the executable, trace, image map, manifest, and results under
 `C:\flagbench-region-tuning\k_stencil`. It builds a separate region-aware PIN
-tracer and includes both `flagbench\kernels` and `flagbench\include` when
-compiling the kernel. It emits PDB debug symbols and starts tracing at `main`,
-so trace regions cover the workload rather than process startup. Change
+tracer, compiles the kernel with native no-op ROI markers, emits PDB debug
+symbols, and starts tracing at `main`, so trace regions cover the workload
+rather than process startup. During tuning, each simulation's start, completion,
+cycles, and elapsed time are printed and written to the per-kernel log. Change
 `-Kernel` to
 `k_ptrchase`, `k_reduce`, or
 `k_multistage_gemm` to test another memory kernel.
