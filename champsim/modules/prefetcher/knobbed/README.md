@@ -79,10 +79,67 @@ degree and the prefetch queue), `pagecross` (prefetches always cross pages: this
 runs with translation off), the `DEAD_BLOCK` trigger (it behaved like `miss`) and `insert` in
 the hint (now `KNOBBED_INSERT`).
 
-Region hints: set `KNOBBED_REGIONS` to a file with one region per line,
-`<start> <end> <key=value,...>` (byte addresses; `#` starts a comment). Each
-region inherits the default hint and overrides what it lists. The last matching
-region wins. A region is a starting point for its own feedback controller.
+Data-address regions remain available through `KNOBBED_REGIONS`: one
+`<start> <end> <key=value,...>` per line. Program-location regions use
+`KNOBBED_PC_REGIONS` with the same line format, but the half-open ranges match
+the instruction PC of each data access. If both are configured, a matching PC
+region takes precedence; otherwise a data-address region or the default applies.
+Each region inherits the default hint and overrides what it lists. The last
+matching region wins within each address domain. PC-region hints are evaluated
+with four consecutive demand data accesses in a new region before the prefetcher
+switches to it, preventing brief instruction-PC transitions from churning hints.
+
+## Compiler-neutral program regions
+
+The tuner can consume a compiler-generated JSON sidecar, so region discovery does
+not depend on a ChampSim trace. The compiler/frontend describes C functions,
+loops, or distinguishable blocks using the final executable's half-open PC ranges,
+static memory-operation counts, and lexical parent/nesting. Example:
+
+```json
+{
+  "version": 1,
+  "regions": [
+    {"id": "function:main", "start_pc": "0x140001000", "end_pc": "0x140001300",
+     "parent": null, "kind": "function", "memory_ops": 8, "loop_depth": 0},
+    {"id": "loop:main:0", "start_pc": "0x140001080", "end_pc": "0x140001180",
+     "parent": "function:main", "kind": "loop", "memory_ops": 3, "loop_depth": 1},
+    {"id": "loop:main:1", "start_pc": "0x1400010a0", "end_pc": "0x140001120",
+     "parent": "loop:main:0", "kind": "loop", "memory_ops": 2, "loop_depth": 2}
+  ]
+}
+```
+
+The sidecar is compiler-neutral; this repository consumes it but does not yet
+ship a compiler plugin that emits it. The ranges must describe the same linked
+program as the supplied trace. Parent ranges must contain child ranges. Regions
+with no static memory operations are ignored. The initial candidate count is
+`min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))`, with a
+default hard cap of 8. This scales small programs down rather than assigning
+8 regions unconditionally. Candidates are ranked by
+`memory_ops * 2^min(loop_depth, 8)`, then frozen for the whole tuning run; no new
+locations are added later.
+
+Run the region-aware tuner on one matching trace:
+
+```powershell
+python .\champsim\run_knob_tuning_windows.py `
+  --trace C:\traces\program.trace `
+  --region-manifest C:\traces\program.regions.json `
+  --out .\champsim\results\program-regions
+```
+
+Each selected region gets its own 12-bit prefetch hint search; insertion is
+fixed to MRU because insertion is cache-wide, not region-local. A later hoist
+stage may only remove an existing region, causing it to inherit the nearest
+selected ancestor's hint (or the default); it never creates a new region.
+Successful removals are permanent within that tuner group and its later seeds.
+Merge trials are accepted only when measured cycles improve.
+Their probability adapts from trial outcomes using a Beta-smoothed estimate:
+nested-loop merges start at 0.75, other merges at 0.5, and each measured success
+or failure updates the corresponding probability. Accepted removals and learned
+probabilities persist across seeds within each tuner; removed regions are not
+reintroduced. Region selection itself never uses trace contents.
 
 ## Fixed constants (never tuned; printed at the start of every run)
 

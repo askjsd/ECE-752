@@ -9,9 +9,9 @@
 //   Section 3 "what"      -> engine: off | next-line | per-PC stride | Markov, confirmation,
 //                            next-line fallback
 //
-// Each region of the address space can carry its own hint (the "region hints"
-// a compiler or static tuner would emit). Addresses outside every region use
-// the default hint. A hint is only a *starting point*: when throttling is on,
+// Each data-address or instruction-PC region can carry its own hint (the
+// "region hints" a compiler or static tuner would emit). Addresses outside
+// every region use the default hint. A hint is only a *starting point*: when throttling is on,
 // a per-region feedback controller can step the aggressiveness level down (and back
 // up, never above the hint) each epoch from the measured telemetry.
 #ifndef KNOBBED_PREFETCHER_H
@@ -168,6 +168,7 @@ private:
 struct region {
   uint64_t start = 0; // byte addresses, [start, end)
   uint64_t end = UINT64_MAX;
+  bool code_pc = false; // match the instruction PC rather than the data address
   hint configured;    // the starting hint
   hint active;        // configured + whatever the throttle has changed
   telemetry epoch, total;
@@ -244,6 +245,12 @@ struct knobbed : public champsim::modules::prefetcher {
 
   champsim::msl::lru_table<tracker_entry> table{TRACKER_SETS, TRACKER_WAYS}; // per-PC stride table
   std::vector<knobbed_pf::region> regions; // regions[0] is the default hint
+  std::size_t active_region_idx = 0;
+  std::size_t pending_region_idx = 0;
+  uint32_t pending_region_accesses = 0;
+  uint64_t region_switches = 0;
+  bool has_pc_regions = false;
+  static constexpr uint32_t REGION_SWITCH_ACCESSES = 4;
   knobbed_pf::throttle_params tp;          // throttle thresholds (same for every region)
   std::deque<candidate> pending;           // queued prefetches, issued one per cycle
   knobbed_pf::fifo_map<markov_entry> markov{MARKOV_MAX}; // miss block -> following miss block (LRU: refreshed on every training update)
@@ -275,10 +282,11 @@ struct knobbed : public champsim::modules::prefetcher {
   // or add one while simulating.
   void set_region_hint(std::size_t idx, const knobbed_pf::hint& h);
   std::size_t add_region(uint64_t start, uint64_t end, const knobbed_pf::hint& h);
+  std::size_t add_pc_region(uint64_t start, uint64_t end, const knobbed_pf::hint& h);
 
 private:
   // Helpers (see knobbed.cc).
-  std::size_t find_region(uint64_t byte_addr) const;
+  std::size_t find_region(uint64_t byte_addr, uint64_t instruction_pc) const;
   void end_epoch(knobbed_pf::region& r, std::size_t idx);
   void note_evicted_unused(uint64_t blk, std::size_t idx);
   void load_environment();

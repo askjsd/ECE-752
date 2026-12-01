@@ -48,15 +48,17 @@ Usage (one trace; run_knob_tuning_windows.py runs several traces at once):
   knob_carbs.py --summarize results/knob-carbs        # table over every *.json there
 """
 import argparse
+import hashlib
 import json
+import lzma
 import math
 import os
 import random
 import re
 import statistics
-import lzma
 import subprocess
 import sys
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -65,6 +67,14 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))  # repo root, for flagbench.tuners
+from region_hints import (  # noqa: E402
+    AdaptiveHoistProbability,
+    load_manifest,
+    nearest_selected_parent,
+    region_file_text,
+    select_regions,
+)
+
 from flagbench import tuners  # noqa: E402
 
 N_BITS = 13
@@ -121,15 +131,31 @@ def source_of(bits3):
 def fields(cid):
     """config id -> dict of decoded field values."""
     f = lambda lo, n: (cid >> lo) & ((1 << n) - 1)  # noqa: E731
-    return dict(source=source_of(f(0, 3)), trigger=f(3, 1), level=ungray(f(4, 3)), fill=ungray(f(7, 2)),
-                throttle=f(9, 1), confirm=f(10, 1), fallback=f(11, 1), insert=f(12, 1))
+    return dict(
+        source=source_of(f(0, 3)),
+        trigger=f(3, 1),
+        level=ungray(f(4, 3)),
+        fill=ungray(f(7, 2)),
+        throttle=f(9, 1),
+        confirm=f(10, 1),
+        fallback=f(11, 1),
+        insert=f(12, 1),
+    )
 
 
 def pack(d):
     """Field values -> the canonical id (one-hot source bits)."""
     src = (0, 1, 2, 4)[d["source"]]
-    return (src | (d["trigger"] << 3) | (gray(d["level"]) << 4) | (gray(d["fill"]) << 7)
-            | (d["throttle"] << 9) | (d["confirm"] << 10) | (d["fallback"] << 11) | (d["insert"] << 12))
+    return (
+        src
+        | (d["trigger"] << 3)
+        | (gray(d["level"]) << 4)
+        | (gray(d["fill"]) << 7)
+        | (d["throttle"] << 9)
+        | (d["confirm"] << 10)
+        | (d["fallback"] << 11)
+        | (d["insert"] << 12)
+    )
 
 
 def canonical(cid):
@@ -137,7 +163,9 @@ def canonical(cid):
     d = fields(int(cid))
     if d["source"] == 0:  # prefetching off: nothing else matters
         return 0
-    if d["source"] == 1:  # next-line has no stride/link to confirm and never falls back
+    if (
+        d["source"] == 1
+    ):  # next-line has no stride/link to confirm and never falls back
         d["confirm"] = 0
         d["fallback"] = 0
     return pack(d)
@@ -146,15 +174,17 @@ def canonical(cid):
 def decode(cid):
     """config id -> (KNOBBED_HINT string, KNOBBED_INSERT value)."""
     d = fields(cid)
-    hint = ",".join([
-        "source=" + SOURCE[d["source"]],
-        "trigger=" + TRIGGER[d["trigger"]],
-        f"level={d['level']}",
-        "fill=" + FILL[d["fill"]],
-        f"throttle={d['throttle']}",
-        f"confirm={1 + d['confirm']}",
-        f"fallback={d['fallback']}",
-    ])
+    hint = ",".join(
+        [
+            "source=" + SOURCE[d["source"]],
+            "trigger=" + TRIGGER[d["trigger"]],
+            f"level={d['level']}",
+            "fill=" + FILL[d["fill"]],
+            f"throttle={d['throttle']}",
+            f"confirm={1 + d['confirm']}",
+            f"fallback={d['fallback']}",
+        ]
+    )
     return hint, ("lru" if d["insert"] else "mru")
 
 
@@ -164,7 +194,18 @@ def all_canonical():
 
 
 # The module's built-in default hint (what KNOBBED_HINT="" gives), as a config id.
-DEFAULT_ID = pack(dict(source=2, trigger=0, level=1, fill=1, throttle=1, confirm=1, fallback=0, insert=0))
+DEFAULT_ID = pack(
+    dict(
+        source=2,
+        trigger=0,
+        level=1,
+        fill=1,
+        throttle=1,
+        confirm=1,
+        fallback=0,
+        insert=0,
+    )
+)
 
 
 RECORD_BYTES = 64  # one ChampSim input_instr
@@ -197,36 +238,65 @@ class Simulator:
     """Runs champsim_knobbed on one trace with a given hint; caches results on disk.
 
     Safe to call from several threads: results are cached under a lock, and a config
-    that is already being simulated is waited for rather than simulated twice."""
+    that is already being simulated is waited for rather than simulated twice.
+    """
 
     def __init__(self, binary, trace, warmup, sim, cache_path):
-        self.binary, self.trace, self.warmup, self.sim = binary, trace, warmup, sim
+        self.binary, self.trace, self.warmup, self.sim = (
+            binary,
+            trace,
+            warmup,
+            sim,
+        )
         self.cache_path = Path(cache_path)
         self.cache = {}
         # What the cached cycles depend on. A cache is reused only if all of it matches:
         # config ids only mean something within one encoding, and cycles change with the
         # trace (re-made traces keep their name), the simulator and the instruction counts.
         tp, bp = Path(trace), Path(binary)
-        self.identity = {"encoding": ENCODING, "trace": str(tp.resolve()),
-                         "trace_bytes": tp.stat().st_size, "trace_mtime": int(tp.stat().st_mtime),
-                         "binary": str(bp.resolve()), "binary_mtime": int(bp.stat().st_mtime),
-                         "warmup": warmup, "sim": sim}
+        self.identity = {
+            "encoding": ENCODING,
+            "trace": str(tp.resolve()),
+            "trace_bytes": tp.stat().st_size,
+            "trace_mtime": int(tp.stat().st_mtime),
+            "binary": str(bp.resolve()),
+            "binary_mtime": int(bp.stat().st_mtime),
+            "warmup": warmup,
+            "sim": sim,
+        }
         if self.cache_path.exists():
             old = json.loads(self.cache_path.read_text())
             if old.get("identity") == self.identity:
-                self.cache = old.get("cache", {})
+                self.cache = {
+                    key: value
+                    for key, value in old.get("cache", {}).items()
+                    if value is not None
+                }
             elif old.get("cache"):
-                print(f"{self.cache_path.name}: trace, simulator, encoding or length changed; "
-                      f"not reusing its {len(old['cache'])} cached results", flush=True)
+                print(
+                    f"{self.cache_path.name}: trace, simulator, encoding or length changed; "
+                    f"not reusing its {len(old['cache'])} cached results",
+                    flush=True,
+                )
         self.runs = 0
         self.lock = threading.Lock()
         self.inflight = {}  # key -> Event set when that simulation finishes
 
-    def run(self, hint, key, insert="mru"):
-        """Return cycles for `hint` (a KNOBBED_HINT string) or None on failure."""
+    def run(
+        self,
+        hint,
+        key,
+        insert="mru",
+        pc_regions_text=None,
+        clear_data_regions=False,
+    ):
+        """Return measured cycles for a hint or fixed PC-region map."""
         with self.lock:
             if key in self.cache:
-                return self.cache[key]
+                cached = self.cache[key]
+                if cached is not None:
+                    return cached
+                del self.cache[key]
             ev = self.inflight.get(key)
             owner = ev is None
             if owner:
@@ -234,21 +304,68 @@ class Simulator:
         if not owner:
             ev.wait()
             with self.lock:
-                return self.cache.get(key)
+                cycles = self.cache.get(key)
+            if cycles is None:
+                raise RuntimeError(
+                    f"Concurrent ChampSim simulation failed for key {key}"
+                )
+            return cycles
+        region_path = None
         try:
             env = dict(os.environ, KNOBBED_HINT=hint, KNOBBED_INSERT=insert)
-            out = subprocess.run(
-                [self.binary, "--warmup-instructions", str(self.warmup),
-                 "--simulation-instructions", str(self.sim), self.trace],
-                env=env, capture_output=True, text=True,
-            ).stdout
-            m = re.search(r"^CPU 0 cumulative IPC: [0-9.]+ instructions: \d+ cycles: (\d+)", out, re.M)
-            cycles = float(m.group(1)) if m else None
+            env.pop("KNOBBED_PC_REGIONS", None)
+            if pc_regions_text is not None or clear_data_regions:
+                env.pop("KNOBBED_REGIONS", None)
+            if pc_regions_text is not None:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", suffix=".regions", delete=False
+                ) as region_file:
+                    region_file.write(pc_regions_text)
+                    region_path = region_file.name
+                env["KNOBBED_PC_REGIONS"] = region_path
+            result = subprocess.run(
+                [
+                    self.binary,
+                    "--warmup-instructions",
+                    str(self.warmup),
+                    "--simulation-instructions",
+                    str(self.sim),
+                    self.trace,
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode:
+                status = result.returncode
+                detail = (result.stderr or result.stdout).strip()
+                message = (
+                    f"ChampSim exited with status {status} "
+                    f"(0x{status & 0xFFFFFFFF:08x}) for {self.trace}"
+                )
+                if detail:
+                    message += f":\n{detail[-2000:]}"
+                raise RuntimeError(message)
+            out = result.stdout
+            m = re.search(
+                r"^CPU 0 cumulative IPC: [0-9.]+ instructions: \d+ cycles: (\d+)",
+                out,
+                re.M,
+            )
+            if m is None:
+                detail = (result.stderr or out).strip()
+                message = f"ChampSim produced no cycle count for {self.trace}"
+                if detail:
+                    message += f":\n{detail[-2000:]}"
+                raise RuntimeError(message)
+            cycles = float(m.group(1))
             with self.lock:
                 self.runs += 1
                 self.cache[key] = cycles
             return cycles
         finally:
+            if region_path is not None:
+                Path(region_path).unlink(missing_ok=True)
             with self.lock:
                 del self.inflight[key]
             ev.set()
@@ -257,17 +374,46 @@ class Simulator:
 class KnobLUT:
     """The interface flagbench.tuners expects, backed by live simulation."""
 
-    def __init__(self, sim):
-        self.n = N_BITS
-        self.o3 = DEFAULT_ID  # only used if a tuner bootstraps from it; we pass bootstrap=False
+    def __init__(
+        self,
+        sim,
+        selected_regions=None,
+        base_hints=None,
+        target_region=None,
+        removed=(),
+    ):
+        self.region_mode = selected_regions is not None
+        self.n = N_BITS - 1 if self.region_mode else N_BITS
+        self.o3 = DEFAULT_ID & ((1 << self.n) - 1)
         self.sim = sim
         self.evals = 0
+        self.selected_regions = tuple(selected_regions or ())
+        self.base_hints = dict(base_hints or {})
+        self.target_region = target_region
+        self.removed = frozenset(removed)
+        self.best_cycles = math.inf
+        self.best_hint = None
 
     def evaluate(self, cid):
         self.evals += 1
-        cid = canonical(int(cid))  # equivalent configs share one simulation
+        cid = canonical(int(cid))
         hint, insert = decode(cid)
-        return self.sim.run(hint, str(cid), insert)
+        if self.region_mode:
+            hints = dict(self.base_hints)
+            hints[self.target_region] = hint
+            pc_regions = region_file_text(
+                self.selected_regions, hints, self.removed
+            )
+            digest = hashlib.sha256(pc_regions.encode("utf-8")).hexdigest()
+            cycles = self.sim.run(
+                decode(DEFAULT_ID)[0], "regions:" + digest, "mru", pc_regions
+            )
+        else:
+            cycles = self.sim.run(hint, str(cid), insert)
+        if cycles is not None and cycles < self.best_cycles:
+            self.best_cycles = cycles
+            self.best_hint = hint
+        return cycles
 
     def bits(self, cid):
         return np.array([(cid >> j) & 1 for j in range(self.n)], dtype=np.int8)
@@ -288,12 +434,24 @@ class KnobLUT:
 # Tier 1 probes per engine (field values as in fields()). Most use confirm=1 (field 0):
 # on chase/jump markov does nothing with confirm=2, so probing only the module default
 # would lock in the wrong engine. 1 + 2 + 3 + 3 = 9 tries.
-_PROBES_SR = (dict(level=3, confirm=0, fallback=0), dict(level=6, confirm=0, fallback=1),
-              dict(level=1, confirm=1, fallback=0))
-STAGED_PROBES = {0: ({},), 1: (dict(level=1), dict(level=5)), 2: _PROBES_SR, 3: _PROBES_SR}
+_PROBES_SR = (
+    dict(level=3, confirm=0, fallback=0),
+    dict(level=6, confirm=0, fallback=1),
+    dict(level=1, confirm=1, fallback=0),
+)
+STAGED_PROBES = {
+    0: ({},),
+    1: (dict(level=1), dict(level=5)),
+    2: _PROBES_SR,
+    3: _PROBES_SR,
+}
 # Tiers 2 and 3 as (field, n_bits, gray coded); trigger/insert are not tuned.
 TIER2_ALL = (("level", 3, True),)
-TIER2_CONFIRMING = (("level", 3, True), ("confirm", 1, False), ("fallback", 1, False))
+TIER2_CONFIRMING = (
+    ("level", 3, True),
+    ("confirm", 1, False),
+    ("fallback", 1, False),
+)
 TIER3 = (("fill", 2, True), ("throttle", 1, False))
 
 
@@ -328,7 +486,9 @@ class Staged:
                 s.n, s.o3 = n, 0
 
             def bits(s, cid):
-                return np.array([(cid >> j) & 1 for j in range(n)], dtype=np.int8)
+                return np.array(
+                    [(cid >> j) & 1 for j in range(n)], dtype=np.int8
+                )
 
             @staticmethod
             def to_id(bits):
@@ -352,17 +512,32 @@ class Staged:
                 for pr in probes:
                     d = dict(default, source=eng, **pr)
                     t = self.eval(d)
-                    if t is not None and (eng not in engine_best or t < engine_best[eng][0]):
+                    if t is not None and (
+                        eng not in engine_best or t < engine_best[eng][0]
+                    ):
                         engine_best[eng] = (t, d)
-            live = {e: v for e, v in engine_best.items() if e}  # never lock "off"
-            eng = min(live, key=lambda e: live[e][0]) if live else default["source"]
+            live = {
+                e: v for e, v in engine_best.items() if e
+            }  # never lock "off"
+            eng = (
+                min(live, key=lambda e: live[e][0])
+                if live
+                else default["source"]
+            )
             base = dict(live[eng][1]) if live else dict(default)
             left = self.budget - len(self.trace)
             tier2 = TIER2_CONFIRMING if eng >= 2 else TIER2_ALL
-            self.tune_tier(base, tier2, round(left * 7 / 11), self.rng.randrange(1 << 30))
+            self.tune_tier(
+                base, tier2, round(left * 7 / 11), self.rng.randrange(1 << 30)
+            )
             if self.best_d is not None and self.best_d["source"] == eng:
                 base = dict(self.best_d)
-            self.tune_tier(base, TIER3, self.budget - len(self.trace), self.rng.randrange(1 << 30))
+            self.tune_tier(
+                base,
+                TIER3,
+                self.budget - len(self.trace),
+                self.rng.randrange(1 << 30),
+            )
         except _BudgetSpent:
             pass
         self.trace += [self.best] * (self.budget - len(self.trace))
@@ -375,45 +550,352 @@ def staged(lut, budget, seed, **_):
     return Staged(lut, budget, seed).run()
 
 
+def simulate_region_map(sim, regions, hints, removed):
+    pc_regions = region_file_text(regions, hints, removed)
+    digest = hashlib.sha256(pc_regions.encode("utf-8")).hexdigest()
+    return sim.run(
+        decode(DEFAULT_ID)[0], "regions:" + digest, "mru", pc_regions
+    )
+
+
+def run_kernel_regions(args, sim, ref, records, out):
+    try:
+        _, all_regions = load_manifest(args.region_manifest)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise SystemExit(
+            f"Invalid region manifest {args.region_manifest}: {exc}"
+        ) from exc
+    max_regions = min(args.max_regions, (args.budget + 1) // 2)
+    selected = select_regions(all_regions, max_regions)
+    if not selected:
+        raise SystemExit(
+            "Region manifest contains no memory-accessing regions"
+        )
+    if args.exhaustive:
+        raise SystemExit(
+            "--exhaustive cannot be combined with --region-manifest"
+        )
+
+    print(
+        f"{args.kernel}: frozen {len(selected)} of "
+        f"{sum(region.memory_ops > 0 for region in all_regions)} eligible code regions "
+        f"from compiler metadata (sqrt budget, cap {args.max_regions})",
+        flush=True,
+    )
+    all_by_id = {region.id: region for region in all_regions}
+    default_hint = decode(DEFAULT_ID)[0]
+    tuner_fns = (
+        ("carbs", tuners.carbs, {"bootstrap": False}),
+        ("random", tuners.random_search, {}),
+        ("hillclimb", tuners.hill_climb, {}),
+        ("staged", staged, {}),
+    )
+    results = {name: [None] * args.seeds for name, _, _ in tuner_fns}
+    final_runs = []
+    merge_records = []
+    merge_slots = min(len(selected), max(0, args.budget - len(selected)))
+    region_budget = args.budget - merge_slots
+    base, extra = divmod(region_budget, len(selected))
+    per_region_budgets = [base + (i < extra) for i in range(len(selected))]
+
+    def tune_one(
+        name, fn, kw, seed, hoist_policies, starting_hints, starting_removed
+    ):
+        hints = dict(starting_hints)
+        removed = set(starting_removed)
+        trace = []
+        last_lut = None
+        for index, region in enumerate(selected):
+            if region.id in removed:
+                continue
+            lut = KnobLUT(
+                sim,
+                selected_regions=selected,
+                base_hints=hints,
+                target_region=region.id,
+                removed=removed,
+            )
+            portion = fn(
+                lut,
+                per_region_budgets[index],
+                seed * max(1, len(selected)) + index,
+                **kw,
+            )
+            trace.extend(portion)
+            if lut.best_hint is not None:
+                hints[region.id] = lut.best_hint
+            last_lut = lut
+        if last_lut is None:
+            current_cycles = simulate_region_map(sim, selected, hints, removed)
+        else:
+            current_cycles = last_lut.best_cycles
+        if current_cycles is None or not math.isfinite(current_cycles):
+            raise RuntimeError(
+                f"{name} seed {seed}: no valid region configuration was simulated"
+            )
+        rng = random.Random((seed + 1) * 1000003 + sum(ord(c) for c in name))
+        merge_history = []
+        merge_trials_used = 0
+        merge_candidates = sorted(
+            selected, key=lambda r: (-r.loop_depth, r.start, r.id)
+        )
+        for child in merge_candidates:
+            if child.id in removed:
+                merge_history.append(
+                    {
+                        "region": child.id,
+                        "attempted": False,
+                        "accepted": False,
+                        "already_removed": True,
+                    }
+                )
+                continue
+            parent_id = nearest_selected_parent(child, selected, all_regions)
+            policy = hoist_policies[child.id]
+            probability_before = policy.probability
+            if merge_trials_used >= merge_slots or not policy.propose(rng):
+                merge_history.append(
+                    {
+                        "region": child.id,
+                        "parent": parent_id,
+                        "probability": probability_before,
+                        "attempted": False,
+                        "accepted": False,
+                    }
+                )
+                continue
+            trial_removed = set(removed)
+            trial_removed.add(child.id)
+            trial_cycles = simulate_region_map(
+                sim, selected, hints, trial_removed
+            )
+            merge_trials_used += 1
+            accepted = (
+                trial_cycles is not None and trial_cycles < current_cycles
+            )
+            policy.observe(accepted)
+            if accepted:
+                removed = trial_removed
+                current_cycles = trial_cycles
+            merge_history.append(
+                {
+                    "region": child.id,
+                    "parent": parent_id,
+                    "probability": probability_before,
+                    "probability_after": policy.probability,
+                    "attempted": True,
+                    "accepted": accepted,
+                    "cycles": trial_cycles,
+                }
+            )
+        trace = trace[: args.budget]
+        if len(trace) < args.budget:
+            trace.extend([current_cycles] * (args.budget - len(trace)))
+        trace[-1] = current_cycles
+        return {
+            "trace": trace,
+            "cycles": current_cycles,
+            "hints": hints,
+            "removed": sorted(removed),
+            "merge_history": merge_history,
+        }
+
+    save_lock = threading.Lock()
+
+    def save():
+        with save_lock, sim.lock:
+            data = {
+                "kernel": args.kernel,
+                "reference": ref,
+                "traces": {
+                    key: [item for item in value if item is not None]
+                    for key, value in results.items()
+                },
+                "cache": dict(sim.cache),
+                "budget": args.budget,
+                "seeds": args.seeds,
+                "warmup": sim.warmup,
+                "sim": sim.sim,
+                "trace_records": records,
+                "identity": sim.identity,
+                "n_bits": N_BITS - 1,
+                "encoding": ENCODING + "-regions",
+                "region_manifest": str(Path(args.region_manifest).resolve()),
+                "region_tuning": {
+                    "count_formula": "min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))",
+                    "selected": [region.id for region in selected],
+                    "static_priority": {
+                        region.id: region.static_priority
+                        for region in selected
+                    },
+                    "runs": final_runs,
+                    "merge_trials": merge_records,
+                },
+            }
+            valid_final = [
+                entry for entry in final_runs if entry["cycles"] is not None
+            ]
+            if valid_final:
+                best_final = min(
+                    valid_final, key=lambda entry: entry["cycles"]
+                )
+                data["best"] = {
+                    "config_id": None,
+                    "cycles": best_final["cycles"],
+                    "hint": f"{len(selected) - len(best_final['removed'])} active region hints",
+                    "regions": best_final["hints"],
+                    "removed_regions": best_final["removed"],
+                }
+            out.write_text(json.dumps(data), encoding="utf-8")
+
+    def tune_group(name, fn, kw):
+        policies = {}
+        group_hints = {region.id: default_hint for region in selected}
+        group_removed = set()
+        for child in selected:
+            parent_id = nearest_selected_parent(child, selected, all_regions)
+            parent = (
+                all_by_id.get(parent_id) if parent_id is not None else None
+            )
+            nested_loop = child.kind == "loop" and (
+                child.loop_depth > 1
+                or (parent is not None and parent.kind == "loop")
+            )
+            policies[child.id] = AdaptiveHoistProbability(
+                nested_loop=nested_loop
+            )
+        for seed in range(args.seeds):
+            state = tune_one(
+                name, fn, kw, seed, policies, group_hints, group_removed
+            )
+            group_hints = dict(state["hints"])
+            group_removed = set(state["removed"])
+            results[name][seed] = state["trace"]
+            final_runs.append(
+                {
+                    "tuner": name,
+                    "seed": seed,
+                    "cycles": state["cycles"],
+                    "hints": state["hints"],
+                    "removed": state["removed"],
+                }
+            )
+            merge_records.append(
+                {
+                    "tuner": name,
+                    "seed": seed,
+                    "trials": state["merge_history"],
+                    "hoist_probability_after_seed": {
+                        region_id: policy.probability
+                        for region_id, policy in policies.items()
+                    },
+                }
+            )
+            save()
+
+    # Each tuner keeps an adaptive hoist prior across its ordered seeds. The
+    # tuner groups are independent and share deterministic simulator-cache entries.
+    with ThreadPoolExecutor(
+        max_workers=max(1, min(args.jobs, len(tuner_fns)))
+    ) as executor:
+        futures = [
+            executor.submit(tune_group, name, fn, kw)
+            for name, fn, kw in tuner_fns
+        ]
+        for future in futures:
+            future.result()
+    save()
+    print(
+        f"{args.kernel}: {sim.runs} simulations, region-aware best {min(x['cycles'] for x in final_runs):.0f} cycles"
+    )
+
+
 def run_kernel(args):
+    if args.region_manifest:
+        try:
+            _, manifest_regions = load_manifest(args.region_manifest)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            raise SystemExit(
+                f"Invalid region manifest {args.region_manifest}: {exc}"
+            ) from exc
+        if not select_regions(
+            manifest_regions, min(args.max_regions, (args.budget + 1) // 2)
+        ):
+            raise SystemExit(
+                "Region manifest contains no memory-accessing regions"
+            )
+        if args.exhaustive:
+            raise SystemExit(
+                "--exhaustive cannot be combined with --region-manifest"
+            )
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     warmup, simn = args.warmup, args.sim
     records = trace_records(args.trace)
     if warmup + simn > records:
         warmup, simn = fit_to_trace(warmup, simn, records)
-        print(f"{args.kernel}: trace has {records} instructions; using warmup {warmup} + sim {simn} "
-              f"instead of {args.warmup} + {args.sim} so ChampSim does not replay it", flush=True)
+        print(
+            f"{args.kernel}: trace has {records} instructions; using warmup {warmup} + sim {simn} "
+            f"instead of {args.warmup} + {args.sim} so ChampSim does not replay it",
+            flush=True,
+        )
     sim = Simulator(args.binary, args.trace, warmup, simn, out)
     with ThreadPoolExecutor(2) as ex:
-        f_off = ex.submit(sim.run, "source=off", "off")
-        f_def = ex.submit(sim.run, "", "default")
+        clear_data_regions = bool(args.region_manifest)
+        f_off = ex.submit(
+            sim.run, "source=off", "off", clear_data_regions=clear_data_regions
+        )
+        f_def = ex.submit(
+            sim.run, "", "default", clear_data_regions=clear_data_regions
+        )
         ref = {"prefetch_off": f_off.result(), "default_hint": f_def.result()}
-    tuner_fns = (("carbs", tuners.carbs, {"bootstrap": False}),
-                 ("random", tuners.random_search, {}),
-                 ("hillclimb", tuners.hill_climb, {}),
-                 ("staged", staged, {}))
+    if args.region_manifest:
+        return run_kernel_regions(args, sim, ref, records, out)
+    tuner_fns = (
+        ("carbs", tuners.carbs, {"bootstrap": False}),
+        ("random", tuners.random_search, {}),
+        ("hillclimb", tuners.hill_climb, {}),
+        ("staged", staged, {}),
+    )
     # one slot per (tuner, seed), filled as runs finish; seed order is kept
     results = {name: [None] * args.seeds for name, _, _ in tuner_fns}
     save_lock = threading.Lock()
 
     def save():
         with save_lock, sim.lock:
-            data = json.dumps({"kernel": args.kernel, "reference": ref,
-                               "traces": {k: [t for t in v if t is not None] for k, v in results.items()},
-                               "cache": dict(sim.cache), "budget": args.budget, "seeds": args.seeds,
-                               "warmup": warmup, "sim": simn, "trace_records": records,
-                               "identity": sim.identity,
-                               "n_bits": N_BITS, "encoding": ENCODING})
+            data = json.dumps(
+                {
+                    "kernel": args.kernel,
+                    "reference": ref,
+                    "traces": {
+                        k: [t for t in v if t is not None]
+                        for k, v in results.items()
+                    },
+                    "cache": dict(sim.cache),
+                    "budget": args.budget,
+                    "seeds": args.seeds,
+                    "warmup": warmup,
+                    "sim": simn,
+                    "trace_records": records,
+                    "identity": sim.identity,
+                    "n_bits": N_BITS,
+                    "encoding": ENCODING,
+                }
+            )
         with save_lock:
             out.write_text(data)
 
     if args.exhaustive:  # ground truth: simulate every distinct config once
         todo = [c for c in all_canonical() if str(c) not in sim.cache]
-        print(f"{args.kernel}: exhaustive sweep, {len(todo)} configs left of {len(all_canonical())}", flush=True)
+        print(
+            f"{args.kernel}: exhaustive sweep, {len(todo)} configs left of {len(all_canonical())}",
+            flush=True,
+        )
+
         def one(cid):
             hint, insert = decode(cid)
             sim.run(hint, str(cid), insert)
+
         with ThreadPoolExecutor(args.jobs) as ex:
             for i, _ in enumerate(ex.map(one, todo), 1):
                 if i % 50 == 0:
@@ -426,20 +908,31 @@ def run_kernel(args):
     # Each tuner run is sequential (every step depends on the last), but the 4 x seeds
     # runs are independent, so they run side by side, up to --jobs at once.
     with ThreadPoolExecutor(max(1, args.jobs)) as ex:
-        futs = [ex.submit(tune, name, fn, kw, seed)
-                for name, fn, kw in tuner_fns for seed in range(args.seeds)]
+        futs = [
+            ex.submit(tune, name, fn, kw, seed)
+            for name, fn, kw in tuner_fns
+            for seed in range(args.seeds)
+        ]
         for f in futs:
             f.result()  # re-raise any error
     # also record which config was best, for reading the result. The two reference
     # runs count too, so "best" is never worse than the module default or prefetch off.
-    valid = {k: v for k, v in sim.cache.items()
-             if (k.isdigit() or k in ("off", "default")) and v is not None}
+    valid = {
+        k: v
+        for k, v in sim.cache.items()
+        if (k.isdigit() or k in ("off", "default")) and v is not None
+    }
     best = {"config_id": None, "cycles": None}
     if valid:
-        key = min(valid, key=lambda k: (valid[k], not k.isdigit()))  # ties: prefer a searched id
+        key = min(
+            valid, key=lambda k: (valid[k], not k.isdigit())
+        )  # ties: prefer a searched id
         best["cycles"] = valid[key]
         if key == "default":
-            best["hint"], best["insert"] = "(module default hint),insert=mru", "mru"
+            best["hint"], best["insert"] = (
+                "(module default hint),insert=mru",
+                "mru",
+            )
         else:
             best["config_id"] = 0 if key == "off" else int(key)
             best["hint"], best["insert"] = decode(best["config_id"])
@@ -460,34 +953,74 @@ def summarize(directory):
         d = json.loads(f.read_text())
         if not isinstance(d, dict) or "reference" not in d:
             continue  # not a tuning result (e.g. a timing file in the same folder)
-        off, dflt = d["reference"]["prefetch_off"], d["reference"]["default_hint"]
+        off, dflt = (
+            d["reference"]["prefetch_off"],
+            d["reference"]["default_hint"],
+        )
         if off is None or "best" not in d:
             continue
         sp = {}
         for name, traces in d["traces"].items():
             finals = [t[-1] for t in traces if t and math.isfinite(t[-1])]
-            sp[name] = off / statistics.median(finals) if finals else float("nan")
+            sp[name] = (
+                off / statistics.median(finals) if finals else float("nan")
+            )
         best = d["best"]["cycles"]
         rows.append((d["kernel"], off, dflt, best, sp, d["best"]["hint"]))
-        print(f"{d['kernel']:20s} {off:9.0f} {dflt:9.0f} {best:9.0f} |                    "
-              f"{sp['carbs']:7.3f} {sp['random']:7.3f} {sp['hillclimb']:7.3f} {sp.get('staged', float('nan')):7.3f} | {dflt / best:14.3f}x  {d['best']['hint']}")
+        print(
+            f"{d['kernel']:20s} {off:9.0f} {dflt:9.0f} {best:9.0f} |                    "
+            f"{sp['carbs']:7.3f} {sp['random']:7.3f} {sp['hillclimb']:7.3f} {sp.get('staged', float('nan')):7.3f} | {dflt / best:14.3f}x  {d['best']['hint']}"
+        )
     return rows
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     ap.add_argument("--kernel")
     ap.add_argument("--trace")
     ap.add_argument("--out")
-    ap.add_argument("--binary", default=os.path.expanduser("~/champsim-knobbed-linux/bin/champsim_knobbed"))
-    ap.add_argument("--budget", type=int, default=40, help="evaluations per tuner run")
+    ap.add_argument(
+        "--binary",
+        default=os.path.expanduser(
+            "~/champsim-knobbed-linux/bin/champsim_knobbed"
+        ),
+    )
+    ap.add_argument(
+        "--budget", type=int, default=40, help="evaluations per tuner run"
+    )
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--warmup", type=int, default=100_000)
-    ap.add_argument("--sim", type=int, default=2_000_000, help="simulated instructions (must fit in the trace after warmup)")
-    ap.add_argument("--exhaustive", action="store_true", help="first simulate every distinct config (ground truth)")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4,
-                    help="simulations at once: the exhaustive sweep, and tuner runs side by side "
-                         "(default: all CPUs)")
+    ap.add_argument(
+        "--sim",
+        type=int,
+        default=2_000_000,
+        help="simulated instructions (must fit in the trace after warmup)",
+    )
+    ap.add_argument(
+        "--exhaustive",
+        action="store_true",
+        help="first simulate every distinct config (ground truth)",
+    )
+    ap.add_argument(
+        "--region-manifest",
+        help="compiler-generated JSON manifest of static code-PC regions",
+    )
+    ap.add_argument(
+        "--max-regions",
+        type=int,
+        default=8,
+        help="hard cap on initial static regions (default: 8)",
+    )
+    ap.add_argument(
+        "--jobs",
+        type=int,
+        default=os.cpu_count() or 4,
+        help="simulations at once: the exhaustive sweep, and tuner runs side by side "
+        "(default: all CPUs)",
+    )
     ap.add_argument("--summarize", metavar="DIR")
     args = ap.parse_args()
     if args.summarize:
@@ -495,6 +1028,10 @@ def main():
         return
     if not (args.kernel and args.trace and args.out):
         ap.error("--kernel, --trace and --out are required")
+    if args.max_regions < 1:
+        ap.error("--max-regions must be at least one")
+    if args.budget < 1:
+        ap.error("--budget must be at least one")
     run_kernel(args)
 
 

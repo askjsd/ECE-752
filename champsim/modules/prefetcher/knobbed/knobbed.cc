@@ -174,9 +174,11 @@ using knobbed_pf::trigger_mode;
 //   KNOBBED_HINT="source=stride,trigger=tagged,level=3,fill=low,throttle=0"
 //       the default hint, used wherever no region matches
 //   KNOBBED_REGIONS=<file>
-//       one region per line:  <start> <end> <key=value,...>
-//       (byte addresses, '#' starts a comment). A region starts from the
-//       default hint and overrides only the keys it lists.
+//       data-address regions: <start> <end> <key=value,...>
+//   KNOBBED_PC_REGIONS=<file>
+//       instruction-PC regions: <start> <end> <key=value,...>
+// Both files use byte-address half-open ranges; '#' starts a comment. A
+// region starts from the default hint and overrides only listed keys.
 // A malformed setting is a fatal error so a typo never silently runs the
 // wrong experiment.
 // ---------------------------------------------------------------------------
@@ -190,28 +192,42 @@ void knobbed::load_environment()
     }
     regions[0].active = regions[0].configured;
   }
-  if (const char* path = std::getenv("KNOBBED_REGIONS")) {
+  auto load_regions = [&](const char* variable, bool code_pc) {
+    const char* path = std::getenv(variable);
+    if (!path)
+      return;
     std::ifstream in(path);
     if (!in) {
-      std::fprintf(stderr, "[knobbed] cannot open KNOBBED_REGIONS file %s\n", path);
+      std::fprintf(stderr, "[knobbed] cannot open %s file %s\n", variable, path);
       std::exit(1);
     }
     std::string line;
     while (std::getline(in, line)) {
-      line = line.substr(0, line.find('#')); // strip comments
+      line = line.substr(0, line.find('#'));
       std::stringstream ss(line);
       std::string s, e, rest;
       if (!(ss >> s >> e))
-        continue; // blank line
+        continue;
       std::getline(ss, rest);
-      hint h = regions[0].configured; // inherit the default, then override
+      hint h = regions[0].configured;
       if (!h.apply(rest, &err)) {
         std::fprintf(stderr, "[knobbed] %s: %s\n", path, err.c_str());
         std::exit(1);
       }
-      add_region(std::stoull(s, nullptr, 0), std::stoull(e, nullptr, 0), h);
+      const auto start = std::stoull(s, nullptr, 0);
+      const auto end = std::stoull(e, nullptr, 0);
+      if (end <= start) {
+        std::fprintf(stderr, "[knobbed] %s: region end must exceed start\n", path);
+        std::exit(1);
+      }
+      if (code_pc)
+        add_pc_region(start, end, h);
+      else
+        add_region(start, end, h);
     }
-  }
+  };
+  load_regions("KNOBBED_REGIONS", false);
+  load_regions("KNOBBED_PC_REGIONS", true);
 }
 
 // Called once by ChampSim before simulation. Region 0 is the catch-all default;
@@ -219,6 +235,11 @@ void knobbed::load_environment()
 void knobbed::prefetcher_initialize()
 {
   regions.clear();
+  active_region_idx = 0;
+  pending_region_idx = 0;
+  pending_region_accesses = 0;
+  region_switches = 0;
+  has_pc_regions = false;
   regions.emplace_back(); // default region covers every address
   load_environment();
   const auto& h = regions[0].configured;
@@ -245,6 +266,14 @@ std::size_t knobbed::add_region(uint64_t start, uint64_t end, const hint& h)
   return regions.size() - 1;
 }
 
+std::size_t knobbed::add_pc_region(uint64_t start, uint64_t end, const hint& h)
+{
+  const auto idx = add_region(start, end, h);
+  regions[idx].code_pc = true;
+  has_pc_regions = true;
+  return idx;
+}
+
 // Replace a region's hint at run time (for a driver that decodes hint words).
 // The throttle's accumulated changes are discarded and any suspension cleared.
 void knobbed::set_region_hint(std::size_t idx, const hint& h)
@@ -256,11 +285,14 @@ void knobbed::set_region_hint(std::size_t idx, const hint& h)
   }
 }
 
-// Later regions win over earlier ones; index 0 is the catch-all default.
-std::size_t knobbed::find_region(uint64_t a) const
+// PC ranges take precedence over data-address ranges; later regions win within a domain.
+std::size_t knobbed::find_region(uint64_t data_addr, uint64_t instruction_pc) const
 {
   for (std::size_t i = regions.size(); i-- > 1;)
-    if (a >= regions[i].start && a < regions[i].end)
+    if (regions[i].code_pc && instruction_pc >= regions[i].start && instruction_pc < regions[i].end)
+      return i;
+  for (std::size_t i = regions.size(); i-- > 1;)
+    if (!regions[i].code_pc && data_addr >= regions[i].start && data_addr < regions[i].end)
       return i;
   return 0;
 }
@@ -300,7 +332,28 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
 
   const champsim::block_number cl_addr{addr};
   const uint64_t blk = cl_addr.to<uint64_t>();
-  const auto ridx = find_region(addr.to<uint64_t>());
+  const auto observed_region = find_region(addr.to<uint64_t>(), ip.to<uint64_t>());
+  if (has_pc_regions) {
+    if (observed_region == active_region_idx) {
+      pending_region_accesses = 0;
+      pending_region_idx = active_region_idx;
+    } else {
+      if (observed_region == pending_region_idx)
+        ++pending_region_accesses;
+      else {
+        pending_region_idx = observed_region;
+        pending_region_accesses = 1;
+      }
+      if (pending_region_accesses >= REGION_SWITCH_ACCESSES) {
+        active_region_idx = pending_region_idx;
+        pending_region_accesses = 0;
+        ++region_switches;
+      }
+    }
+  } else {
+    active_region_idx = observed_region;
+  }
+  const auto ridx = active_region_idx;
   auto& reg = regions[ridx];
   ++reg.epoch.demand_accesses;
   ++reg.total.demand_accesses;
@@ -634,14 +687,17 @@ void knobbed::prefetcher_final_stats()
     const auto& r = regions[i];
     const auto& t = r.total;
     if (i > 0 || t.demand_accesses)
-      std::printf("[knobbed %s] region %zu [%#llx,%#llx) final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
+      std::printf("[knobbed %s] region %zu (%s) [%#llx,%#llx) accesses=%llu final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
                   "(timely=%llu late=%llu lower=%llu) unused_evicted=%llu early_hurtful=%llu | accuracy=%.3f coverage=%.3f timeliness=%.3f\n",
-                  intern_->NAME.c_str(), i, static_cast<unsigned long long>(r.start), static_cast<unsigned long long>(r.end), r.active.level, r.active.distance(),
+                  intern_->NAME.c_str(), i, r.code_pc ? "pc" : (i == 0 ? "default" : "data"), static_cast<unsigned long long>(r.start), static_cast<unsigned long long>(r.end),
+                  static_cast<unsigned long long>(t.demand_accesses), r.active.level, r.active.distance(),
                   r.active.degree(), static_cast<unsigned long long>(r.throttle_changes), static_cast<unsigned long long>(t.issued),
                   static_cast<unsigned long long>(t.issued_lower), static_cast<unsigned long long>(t.useful()),
                   static_cast<unsigned long long>(t.useful_timely), static_cast<unsigned long long>(t.useful_late),
                   static_cast<unsigned long long>(t.useful_lower), static_cast<unsigned long long>(t.unused_evicted),
                   static_cast<unsigned long long>(t.early_hurtful), t.accuracy(), t.coverage(), t.timeliness());
   }
+  std::printf("[knobbed %s] region switches: %llu (threshold=%u consecutive accesses)\n", intern_->NAME.c_str(),
+              static_cast<unsigned long long>(region_switches), REGION_SWITCH_ACCESSES);
   std::printf("[knobbed %s] markov table: %zu of %zu entries used\n", intern_->NAME.c_str(), markov.size(), MARKOV_MAX);
 }

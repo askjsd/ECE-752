@@ -21,6 +21,7 @@ Examples (PowerShell, from the repo root):
   python champsim\run_knob_tuning_windows.py --trace a.trace b.trace --budget 30 --seeds 3
   python champsim\run_knob_tuning_windows.py --trace k_stencil.trace --exhaustive --jobs 8
   python champsim\run_knob_tuning_windows.py --all --auto-hierarchy --trace-jobs 4 --jobs 6
+  python champsim\run_knob_tuning_windows.py --trace C:\traces\program.trace --region-manifest C:\traces\program.regions.json
 
 Parallelism: --trace-jobs traces are tuned at once, and each runs up to --jobs
 simulations at once (its tuner runs side by side, or its exhaustive sweep). By
@@ -44,7 +45,10 @@ import stat
 import statistics
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed,
+)
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -542,6 +546,16 @@ def main():
         help="use full hierarchy for fill_* and *_l2gap* traces and L1-only for all other pfbench traces",
     )
     parser.add_argument(
+        "--region-manifest",
+        help="compiler-generated JSON manifest of static code-PC regions; only valid with one matching trace",
+    )
+    parser.add_argument(
+        "--max-regions",
+        type=int,
+        default=8,
+        help="hard cap for initial code regions; actual count scales with eligible regions",
+    )
+    parser.add_argument(
         "--config", default=str(CONFIG), help="ChampSim config JSON"
     )
     parser.add_argument(
@@ -601,6 +615,19 @@ def main():
             "--trace, --all, or --build-only is required (or use --report-only DIR)"
         )
     traces = [Path(t).resolve() for t in traces]
+    region_manifest = None
+    if args.region_manifest:
+        region_manifest = Path(args.region_manifest).expanduser().resolve()
+        if not region_manifest.is_file():
+            fail(f"Compiler region manifest not found: {region_manifest}")
+        if args.all or len(traces) != 1:
+            fail(
+                "--region-manifest requires exactly one trace from the same compiled program"
+            )
+        if args.max_regions < 1:
+            fail("--max-regions must be at least one")
+        if args.exhaustive:
+            fail("--exhaustive cannot be combined with --region-manifest")
 
     preflight(traces)
     exe = build(build_dir, args.rebuild, config_path)
@@ -625,7 +652,9 @@ def main():
         os.environ, PYTHONPATH=str(ROOT)
     )  # knob_carbs.py imports flagbench.tuners from the repo root
     ncpu = os.cpu_count() or 4
-    jobs = args.jobs or (ncpu if args.exhaustive else min(ncpu, 4 * args.seeds))
+    jobs = args.jobs or (
+        ncpu if args.exhaustive else min(ncpu, 4 * args.seeds)
+    )
     trace_jobs = args.trace_jobs or max(1, ncpu // jobs)
     trace_jobs = min(trace_jobs, len(traces))
     print(
@@ -665,19 +694,34 @@ def main():
             # chase and jump run two traversals; the first is what a Markov prefetcher
             # learns from, so warm up on half the trace (knob_carbs keeps this ratio
             # when it scales both down to fit), as run_champsim.py does on Linux
-            args.sim_instructions
-            if kernel.startswith(("chase", "jump"))
-            else args.warmup_instructions,
+            (
+                args.sim_instructions
+                if kernel.startswith(("chase", "jump"))
+                else args.warmup_instructions
+            ),
             "--sim",
             args.sim_instructions,
             "--jobs",
             jobs,
             *(("--exhaustive",) if args.exhaustive else ()),
+            *(
+                (
+                    "--region-manifest",
+                    region_manifest,
+                    "--max-regions",
+                    args.max_regions,
+                )
+                if region_manifest is not None
+                else ()
+            ),
         ]
         log = output / f"{kernel}.log"
         with open(log, "w", encoding="utf-8") as f:
             rc = subprocess.run(
-                [str(a) for a in cmd], env=env, stdout=f, stderr=subprocess.STDOUT
+                [str(a) for a in cmd],
+                env=env,
+                stdout=f,
+                stderr=subprocess.STDOUT,
             ).returncode
         if rc:
             raise RuntimeError(f"exit {rc}, see {log}")
