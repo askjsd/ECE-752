@@ -55,6 +55,20 @@ done
 
 cd "$build"
 cfg="${KNOBBED_CONFIG:-$here/champsim_config_knobbed.json}"
+rm -rf "$build/inc/warm_start"
+if python3 - "$cfg" <<'PYCONFIG'
+import json
+import sys
+
+with open(sys.argv[1]) as config_file:
+    config = json.load(config_file)
+sys.exit(not (config.get("L1I", {}).get("prefetcher") == "entangling"
+              and config.get("L1D", {}).get("prefetcher") == "edp"))
+PYCONFIG
+then
+    mkdir -p "$build/inc/warm_start"
+    cp "$here"/learning_module/*.h "$build/inc/warm_start/"
+fi
 python3 ./config.sh --module-dir "$build/knobbed_modules" "$cfg"
 make -j"${JOBS:-$(nproc)}"
 echo "Built $build/bin/ (executable_name from $cfg) (source-$which)"

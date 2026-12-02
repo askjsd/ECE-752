@@ -9,7 +9,12 @@
 #include "events.h"
 #include "listeners/heartbeat.h"
 
+#if __has_include("warm_start/champsim_listener.h")
+#include "warm_start/champsim_listener.h"
+inline auto listeners = std::make_tuple(Heartbeat(&std::cout), warm_start::ChampSimListener{});
+#else
 inline auto listeners = std::make_tuple(Heartbeat(&std::cout));
+#endif
 
 template <typename>
 struct listener_names_helper {
@@ -40,6 +45,19 @@ inline void init_event_listeners(const std::vector<std::string>& requested_liste
     }
   }
 }
+
+#if __has_include("warm_start/champsim_listener.h")
+namespace warm_start
+{
+inline void notify_region(std::uint32_t cpu, RegionId region, const RegionEntry& hint,
+                          std::uint64_t retired, std::uint64_t cycles)
+{
+  if (listener_activation_map[1]) {
+    std::get<ChampSimListener>(listeners).enter_region(cpu, region, hint, retired, cycles);
+  }
+}
+} // namespace warm_start
+#endif
 
 template <Event e, std::size_t Idx, typename... Args>
 void handle_listener_event(Args&&... args)
