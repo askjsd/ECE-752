@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("k_stencil", "k_ptrchase", "k_reduce", "k_multistage_gemm")]
+    [ValidateSet("k_stencil", "k_ptrchase", "k_reduce", "k_multistage_gemm", "k_mix2")]
     [string]$Kernel = "k_stencil",
     [string]$PinRoot = $env:PIN_ROOT,
     [string]$WorkDir = "C:\flagbench-region-tuning",

@@ -147,7 +147,9 @@ rather than process startup. During tuning, each simulation's start, completion,
 cycles, and elapsed time are printed and written to the per-kernel log. Change
 `-Kernel` to
 `k_ptrchase`, `k_reduce`, or
-`k_multistage_gemm` to test another memory kernel.
+`k_multistage_gemm` to test another memory kernel. `k_mix2` adds a larger
+working-set mix that includes a 2 MiB reduction array and a 1 MiB random
+pointer chase.
 
 Each selected region gets its own 12-bit prefetch hint search; insertion is
 fixed to MRU because insertion is cache-wide, not region-local. A later hoist
