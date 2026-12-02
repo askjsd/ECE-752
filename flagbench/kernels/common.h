@@ -5,7 +5,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifndef NO_M5OPS
 #include <gem5/m5ops.h>
+#endif
 
 #ifdef NO_M5OPS /* reference/native builds without m5ops */
 #define ROI_BEGIN() ((void)0)

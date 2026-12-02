@@ -19,7 +19,9 @@
 #   env:   CHAMPSIM_DEPS  tree with vcpkg_installed  (default: ~/champsim-linux)
 #          KNOBBED_BUILD  build directory            (default: ~/champsim-knobbed-<which>)
 #          JOBS           parallel make jobs
-# Output: $KNOBBED_BUILD/bin/champsim_knobbed
+#          KNOBBED_CONFIG  ChampSim config json     (default: champsim_config_knobbed.json;
+#                          use champsim_config_knobbed_bp.json for the branch predictor)
+# Output: $KNOBBED_BUILD/bin/<executable_name from the config>
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 which="${1:-linux}"
@@ -44,8 +46,15 @@ cp -a "$src/." "$build/"
 sed -i 's/-llibz/-lz/' "$build/Makefile"
 rm -rf "$build/knobbed_modules" "$build/absolute.options" "$build/.csconfig" "$build/inc/cache_modules.h" "$build/inc/ooo_cpu_modules.h"
 cp -r "$here/modules" "$build/knobbed_modules"
+# Skip modules the source tree already ships under the same path (source-windows has
+# prefetcher/tage as well as modules/prefetcher/tage); the linker would see them twice.
+for m in "$build"/knobbed_modules/*/*/; do
+    rel="${m#"$build"/knobbed_modules/}"
+    [[ -d "$build/$rel" ]] && rm -rf "$m"
+done
 
 cd "$build"
-python3 ./config.sh --module-dir "$build/knobbed_modules" "$here/champsim_config_knobbed.json"
+cfg="${KNOBBED_CONFIG:-$here/champsim_config_knobbed.json}"
+python3 ./config.sh --module-dir "$build/knobbed_modules" "$cfg"
 make -j"${JOBS:-$(nproc)}"
-echo "Built $build/bin/champsim_knobbed (source-$which)"
+echo "Built $build/bin/ (executable_name from $cfg) (source-$which)"
