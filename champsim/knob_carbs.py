@@ -283,6 +283,7 @@ class Simulator:
         self.started = 0
         self.lock = threading.Lock()
         self.inflight = {}  # key -> Event set when that simulation finishes
+        self.invalid = set()
 
     def run(
         self,
@@ -294,6 +295,8 @@ class Simulator:
     ):
         """Return measured cycles for a hint or fixed PC-region map."""
         with self.lock:
+            if key in self.invalid:
+                return None
             if key in self.cache:
                 cached = self.cache[key]
                 if cached is not None:
@@ -306,12 +309,14 @@ class Simulator:
         if not owner:
             ev.wait()
             with self.lock:
+                if key in self.invalid:
+                    return None
                 cycles = self.cache.get(key)
-            if cycles is None:
-                raise RuntimeError(
-                    f"Concurrent ChampSim simulation failed for key {key}"
-                )
-            return cycles
+                if cycles is None:
+                    raise RuntimeError(
+                        f"Concurrent ChampSim simulation failed for key {key}"
+                    )
+                return cycles
         with self.lock:
             self.started += 1
             run_number = self.started
@@ -349,7 +354,25 @@ class Simulator:
             )
             if result.returncode:
                 status = result.returncode
-                detail = (result.stderr or result.stdout).strip()
+                detail = "\n".join(
+                    part for part in (result.stdout, result.stderr) if part
+                ).strip()
+                deadlock_dump = "DRAM Channel" in detail and "_MSHR" in detail
+                if (
+                    key not in ("off", "default")
+                    and (status & 0xFFFFFFFF) == 0xC0000409
+                    and deadlock_dump
+                ):
+                    with self.lock:
+                        self.invalid.add(key)
+                    print(
+                        f"{Path(self.trace).name}: simulation {run_number} "
+                        f"aborted by ChampSim's deadlock detector "
+                        f"(status 0x{status & 0xFFFFFFFF:08x}); "
+                        f"candidate {key} marked invalid",
+                        flush=True,
+                    )
+                    return None
                 message = (
                     f"ChampSim exited with status {status} "
                     f"(0x{status & 0xFFFFFFFF:08x}) for {self.trace}"
