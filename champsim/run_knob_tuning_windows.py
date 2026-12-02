@@ -343,6 +343,17 @@ def build(build_dir, rebuild, config_path=CONFIG):
             copy_function=copy_overwrite_readonly,
         )
 
+    learner_dst = build_dir / "inc" / "warm_start"
+    if learner_dst.exists():
+        rmtree_force(learner_dst)
+    if cfg_dst.is_file():
+        config = json.loads(cfg_dst.read_text(encoding="utf-8"))
+        if (config.get("L1I", {}).get("prefetcher") == "entangling"
+                and config.get("L1D", {}).get("prefetcher") == "edp"):
+            learner_dst.mkdir(parents=True)
+            for header in (CHAMPSIM / "learning_module").glob("*.h"):
+                copy_overwrite_readonly(header, learner_dst / header.name)
+
     shim_dir = install_win_shims(build_dir)
     build_env = dict(os.environ)
     build_env["PATH"] = os.pathsep.join(

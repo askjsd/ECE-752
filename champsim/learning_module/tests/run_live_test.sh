@@ -20,6 +20,6 @@ test_objects := $(sort $(filter-out %_main.o,$(call get_base_objs,$(build_ids)))
 
 .PHONY: check-warm-start
 check-warm-start: $(BIN_ROOT)/champsim_entangling
-	$(CXX) @absolute.options @global.options $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) -DCHAMPSIM_BUILD=0x$(build_ids) "$(WARM_START_TEST_DIR)/test_apply_region_settings_live.cpp" $(test_objects) $(LOADLIBES) $(LDLIBS) -o $(BIN_ROOT)/test_apply_region_settings_live
+	$(CXX) @absolute.options @global.options $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) -DCHAMPSIM_BUILD=0x$(strip $(build_ids)) "$(WARM_START_TEST_DIR)/test_apply_region_settings_live.cpp" $(test_objects) $(LOADLIBES) $(LDLIBS) -o $(BIN_ROOT)/test_apply_region_settings_live
 	$(BIN_ROOT)/test_apply_region_settings_live
 MAKE

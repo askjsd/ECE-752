@@ -33,6 +33,7 @@ struct RegionEntry
     L1iSettings l1i;
     InstructionPrefetcherSettings instruction = {};
     DataPrefetcherSettings data = {};
+    unsigned next_trial = 0;
 };
 
 class RegionLookupTable

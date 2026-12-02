@@ -51,6 +51,23 @@ if (auto* data = edp::find("cpu0_L1D")) {
 The setters clamp numeric values to the ranges in the table. Lookup returns
 `nullptr` if the cache has a different module or has yet to initialize.
 
+## Run the Warm Start learner
+
+Build the combined configuration with `build_knobbed.sh` and add
+`--listeners WarmStart` to the ChampSim command. This enables online tuning on
+the configured single core. Each decision compares IPC for two windows of at
+least 10,000 retired instructions. The learner changes one knob per trial and
+keeps it if measured IPC improves. The log reports the region, knob index,
+both IPCs, and whether the trial was accepted.
+
+Until the compiler hint decoder is connected, the learner uses one region for
+the run, seeded from the prefetchers' startup settings. The decoder can call
+`warm_start::notify_region(cpu, region_id, hint, retired, cycles)` from
+`event_listeners.h` on the simulation thread. Pass the cumulative retired
+instruction and cycle counts used by the retirement listener. The first visit
+applies the hint. Later visits reload the saved settings and incomplete trials
+are discarded when execution switches regions.
+
 ## Build and run
 
 With the team's Linux ChampSim dependencies installed, run from the repository

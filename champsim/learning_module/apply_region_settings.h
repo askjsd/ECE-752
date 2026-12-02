@@ -7,13 +7,10 @@ namespace warm_start
 {
 template <typename InstructionPrefetcher, typename DataPrefetcher>
 inline void
-apply_region_settings(RegionLookupTable &table, RegionId region,
-                      const RegionEntry &initial,
-                      InstructionPrefetcher &instruction_prefetcher,
-                      DataPrefetcher &data_prefetcher)
+apply_prefetcher_settings(const RegionEntry &settings,
+                          InstructionPrefetcher &instruction_prefetcher,
+                          DataPrefetcher &data_prefetcher)
 {
-    const auto &settings = table.enter_region(region, initial);
-
     instruction_prefetcher.set_knobs({
         settings.instruction.enabled,
         settings.instruction.confidence_threshold,
@@ -25,6 +22,16 @@ apply_region_settings(RegionLookupTable &table, RegionId region,
         settings.data.max_requests_per_target,
         settings.data.l1_fill_threshold_percent
     });
+}
+template <typename InstructionPrefetcher, typename DataPrefetcher>
+inline void
+apply_region_settings(RegionLookupTable &table, RegionId region,
+                      const RegionEntry &initial,
+                      InstructionPrefetcher &instruction_prefetcher,
+                      DataPrefetcher &data_prefetcher)
+{
+    apply_prefetcher_settings(table.enter_region(region, initial),
+                              instruction_prefetcher, data_prefetcher);
 }
 } // namespace warm_start
 

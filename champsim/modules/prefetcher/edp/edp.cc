@@ -191,7 +191,7 @@ class DeltaEntry
             return b == delta && used;
         };
         bool
-        operator<(const DeltaInnerEntry &b)
+        operator<(const DeltaInnerEntry &b) const
         {
             if (b.level == level) {
                 return abs(delta) < abs(b.delta);

@@ -1,3 +1,4 @@
+#include <deque>
 #include <iostream>
 #include <stdexcept>
 
@@ -6,6 +7,7 @@
 #include "../../modules/prefetcher/entangling/entangling.h"
 
 #include "core_inst.inc"
+#include "event_listeners.h"
 
 using configured_environment =
     champsim::configured::generated_environment<CHAMPSIM_BUILD>;
@@ -62,6 +64,32 @@ int main()
 
         check_region(region_b, {}, {});
         check_region(region_a, hint, saved);
+
+        init_event_listeners({"WarmStart"});
+        bool warmup = false;
+        handle_event<Event::BEGIN_PHASE>(warmup);
+        warm_start::notify_region(0, region_a, hint, 0, 0);
+        if (!instruction->get_knobs().enabled || data->get_knobs().max_requests_per_target != 4) {
+            throw std::runtime_error("Compiler region callback did not apply the hint");
+        }
+
+        // Feed fixed retirement windows through the same listener used by the CPU.
+        const std::deque<ooo_model_instr> instructions(10000, ooo_model_instr{0, input_instr{}});
+        auto begin = instructions.cbegin();
+        auto end = instructions.cend();
+        auto cpu = std::uint32_t{0};
+        auto cycles = std::uint64_t{0};
+        handle_event<Event::RETIRE>(cpu, begin, begin, cycles);
+        cycles = 10000;
+        handle_event<Event::RETIRE>(cpu, begin, end, cycles);
+        cycles = 15000;
+        handle_event<Event::RETIRE>(cpu, begin, end, cycles);
+
+        warm_start::notify_region(0, region_b, {}, 20000, cycles);
+        warm_start::notify_region(0, region_a, hint, 20000, cycles);
+        if (instruction->get_knobs().enabled || data->get_knobs().max_requests_per_target != 4) {
+            throw std::runtime_error("Compiler region callback did not reload learned settings");
+        }
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
         return 1;
