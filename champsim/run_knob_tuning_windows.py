@@ -579,6 +579,20 @@ def main():
         help="hard cap for initial code regions; actual count scales with eligible regions",
     )
     parser.add_argument(
+        "--region-select",
+        choices=("misses", "static"),
+        default="misses",
+        help="misses = hint the k regions with the most L1D misses in an untuned run; "
+        "static = compiler priority only",
+    )
+    parser.add_argument(
+        "--regions-k",
+        type=int,
+        default=3,
+        help="number of regions to hint with --region-select misses "
+        "(default 3; 0 = sqrt rule)",
+    )
+    parser.add_argument(
         "--config", default=str(CONFIG), help="ChampSim config JSON"
     )
     parser.add_argument(
@@ -733,6 +747,10 @@ def main():
                     region_manifest,
                     "--max-regions",
                     args.max_regions,
+                    "--region-select",
+                    args.region_select,
+                    "--regions-k",
+                    args.regions_k,
                 )
                 if region_manifest is not None
                 else ()

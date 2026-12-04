@@ -143,7 +143,13 @@ def select_regions(regions, max_regions=MAX_INITIAL_REGIONS):
     selected = sorted(
         eligible, key=lambda r: (-r.static_priority, r.start, r.id)
     )[:limit]
-    by_id = {region.id: region for region in regions}
+    return parents_first(selected, regions)
+
+
+def parents_first(selected, all_regions):
+    """Order regions for KNOBBED_PC_REGIONS. The prefetcher checks regions in reverse
+    order (the last match wins), so ancestors must precede descendants."""
+    by_id = {region.id: region for region in all_regions}
 
     def hierarchy_depth(region):
         depth = 0
@@ -153,10 +159,25 @@ def select_regions(regions, max_regions=MAX_INITIAL_REGIONS):
             parent_id = by_id[parent_id].parent
         return depth
 
-    # The prefetcher checks regions in reverse order, so ancestors precede descendants.
     return tuple(
         sorted(selected, key=lambda r: (hierarchy_depth(r), r.start, r.id))
     )
+
+
+def select_by_misses(regions, misses, k):
+    """The k regions with the most L1D demand misses in a profiling run.
+
+    `misses` maps region id -> misses measured with every eligible region present and
+    all of them on the default hint, so each count is the region's own (exclusive)
+    misses: a miss inside a nested loop counts for the innermost region only.
+    Regions with no misses are never selected. Ties go to the higher static priority."""
+    if k < 1:
+        raise ValueError("k must be at least one")
+    ranked = sorted(
+        (r for r in regions if misses.get(r.id, 0) > 0),
+        key=lambda r: (-misses[r.id], -r.static_priority, r.start, r.id),
+    )
+    return parents_first(ranked[:k], regions)
 
 
 def nearest_selected_parent(region, selected, all_regions):

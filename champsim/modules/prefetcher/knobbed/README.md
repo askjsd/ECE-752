@@ -113,12 +113,25 @@ static memory-operation counts, and lexical parent/nesting. Example:
 The sidecar is compiler-neutral; this repository consumes it but does not yet
 ship a compiler plugin that emits it. The ranges must describe the same linked
 program as the supplied trace. Parent ranges must contain child ranges. Regions
-with no static memory operations are ignored. The initial candidate count is
-`min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))`, with a
-default hard cap of 8. This scales small programs down rather than assigning
-8 regions unconditionally. Candidates are ranked by
-`memory_ops * 2^min(loop_depth, 8)`, then frozen for the whole tuning run; no new
-locations are added later.
+with no static memory operations are ignored.
+
+Which regions get a hint (`--region-select`):
+
+- `misses` (default): before any tuning, one profiling simulation runs with every
+  eligible region present and all of them on the default hint. Each region's L1D
+  demand misses are counted (the prefetcher prints `misses=` per region; a miss
+  inside a nested loop counts for the innermost region only). The `--regions-k`
+  regions with the most misses are hinted; regions with no misses never are.
+- `static`: no trace is used. Candidates are ranked by
+  `memory_ops * 2^min(loop_depth, 8)`.
+
+With `misses` the count is `--regions-k` (default 3; a sweep of k = 1..8 on four
+kernels found k = 1 too few and k > 4 only adding regions with a handful of
+misses). `--regions-k 0`, and `static` selection, use
+`min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))` with a default
+hard cap of 8. The count is never more than half the budget. The chosen regions are then
+frozen for the whole tuning run: tuning only changes their hints and may remove
+(merge) them; no new regions are added later.
 
 For native Windows FlagBench kernels, this repository includes a producer and
 end-to-end workflow. [make_pe_region_manifest.py](../../../make_pe_region_manifest.py)
@@ -127,8 +140,11 @@ static memory-access instructions from `llvm-objdump`. The PIN tracer records
 the executable's runtime image base; the producer relocates the static ranges
 into the low-32-bit PC address space stored in the ChampSim trace. It checks
 that the trace contains PCs in the executable, but that check does not affect
-region selection. The producer emits function ranges plus nested loop-like
-ranges inferred from static backward branches; crossing intervals are omitted.
+region selection. The producer emits a range for every function with memory
+operations (`--main-only` restores the old main-only manifest), plus nested
+loop-like ranges inferred from static backward branches; crossing intervals are
+omitted. Kernels often keep their hot loops in helper functions (`k_mix2` does),
+which a main-only manifest cannot hint separately.
 These are machine-code regions, not source-level loop annotations.
 
 Run the [FlagBench region workflow](../../../../flagbench/run_region_tuning.ps1)
@@ -161,7 +177,8 @@ Their probability adapts from trial outcomes using a Beta-smoothed estimate:
 nested-loop merges start at 0.75, other merges at 0.5, and each measured success
 or failure updates the corresponding probability. Accepted removals and learned
 probabilities persist across seeds within each tuner; removed regions are not
-reintroduced. Region selection itself never uses trace contents.
+reintroduced. With `--region-select static`, region selection never uses trace
+contents; the default `misses` selection uses one untuned profiling simulation.
 
 ## Fixed constants (never tuned; printed at the start of every run)
 

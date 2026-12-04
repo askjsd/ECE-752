@@ -13,6 +13,7 @@ from region_hints import (
     load_manifest,
     nearest_selected_parent,
     region_file_text,
+    select_by_misses,
     select_regions,
 )
 
@@ -48,6 +49,20 @@ class RegionManifestTests(unittest.TestCase):
         self.assertEqual(
             [region.id for region in selected], ["parent", "child"]
         )
+
+    def test_miss_selection_takes_top_k_and_keeps_parents_first(self):
+        regions = [
+            CodeRegion("fn", 0x1000, 0x2000, None, "function", 9, 0),
+            CodeRegion("hot", 0x1100, 0x1200, "fn", "loop", 1, 1),
+            CodeRegion("warm", 0x1300, 0x1400, "fn", "loop", 1, 1),
+            CodeRegion("cold", 0x1500, 0x1600, "fn", "loop", 50, 3),
+        ]
+        misses = {"fn": 300, "hot": 900, "warm": 40, "cold": 0}
+        top2 = select_by_misses(regions, misses, 2)
+        self.assertEqual([r.id for r in top2], ["fn", "hot"])  # parent first
+        top9 = select_by_misses(regions, misses, 9)
+        # regions without misses are never hinted, whatever their static priority
+        self.assertEqual([r.id for r in top9], ["fn", "hot", "warm"])
 
     def test_manifest_validates_nested_ranges(self):
         manifest = {

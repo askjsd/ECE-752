@@ -687,10 +687,10 @@ void knobbed::prefetcher_final_stats()
     const auto& r = regions[i];
     const auto& t = r.total;
     if (i > 0 || t.demand_accesses)
-      std::printf("[knobbed %s] region %zu (%s) [%#llx,%#llx) accesses=%llu final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
+      std::printf("[knobbed %s] region %zu (%s) [%#llx,%#llx) accesses=%llu misses=%llu final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
                   "(timely=%llu late=%llu lower=%llu) unused_evicted=%llu early_hurtful=%llu | accuracy=%.3f coverage=%.3f timeliness=%.3f\n",
                   intern_->NAME.c_str(), i, r.code_pc ? "pc" : (i == 0 ? "default" : "data"), static_cast<unsigned long long>(r.start), static_cast<unsigned long long>(r.end),
-                  static_cast<unsigned long long>(t.demand_accesses), r.active.level, r.active.distance(),
+                  static_cast<unsigned long long>(t.demand_accesses), static_cast<unsigned long long>(t.demand_misses), r.active.level, r.active.distance(),
                   r.active.degree(), static_cast<unsigned long long>(r.throttle_changes), static_cast<unsigned long long>(t.issued),
                   static_cast<unsigned long long>(t.issued_lower), static_cast<unsigned long long>(t.useful()),
                   static_cast<unsigned long long>(t.useful_timely), static_cast<unsigned long long>(t.useful_late),
