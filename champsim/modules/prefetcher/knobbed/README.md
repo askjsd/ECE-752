@@ -89,6 +89,38 @@ matching region wins within each address domain. PC-region hints are evaluated
 with four consecutive demand data accesses in a new region before the prefetcher
 switches to it, preventing brief instruction-PC transitions from churning hints.
 
+Single instructions can carry their own hint through `KNOBBED_PC_HINTS`: one
+`<pc> <key=value,...>` per line (each PC at most once). An instruction hint wins
+over every region and applies to that instruction's accesses immediately, with no
+switch delay: the loads of one loop interleave, so they would never see four
+accesses in a row. An instruction whose hint uses an engine other than `markov` is
+left out of Markov training, so its misses (a stream, say) do not break the chain a
+Markov-hinted pointer chase in the same loop follows. Without instruction hints,
+every access trains the Markov table as before. `KNOBBED_PC_STATS=<N>` prints the N
+instructions with the most L1D demand misses at the end of the run
+(`pc 0x... accesses=... misses=...`).
+
+## Instruction hints from measured misses
+
+[insn_tuning.py](../../../insn_tuning.py) tunes the `--k` instructions with the most
+L1D misses instead of regions. Its cost does not grow with k (budget B):
+
+1. Global (9 + G simulations): the staged tuner on one global hint, its 9 tier-1
+   probes (off, next-line x2, stride x3, Markov x3) and then G tries of tiers 2 and 3
+   (`--global-tries`, default 16). Every run records each instruction's misses. The
+   best global hint is the default for every instruction without its own hint.
+2. Pick the k instructions that miss most with prefetching off. The set is frozen;
+   later steps only change or drop their hints.
+3. Assign (1 simulation): each picked instruction gets the global hint (a probe or
+   the tuned default) under which it missed least.
+4. Refine (the rest of the budget): greedy moves in miss order (next-best probe,
+   level +-2, `fill=l2`, drop the hint), kept only if total cycles fall.
+
+```bash
+python champsim/insn_tuning.py --kernel k --trace k.trace --binary <champsim_knobbed> \
+    --out k.insn.json --k 16 --budget 40 --seeds 2 --warmup W --sim N
+```
+
 ## Program-region manifests
 
 The tuner consumes a static JSON sidecar, so region discovery does not depend on

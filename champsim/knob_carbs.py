@@ -237,6 +237,11 @@ def fit_to_trace(warmup, sim, records):
     return w, max(1, records - w)
 
 
+_PC_STATS = re.compile(
+    r"^\[knobbed \S*_L1D\] pc (0x[0-9a-f]+) accesses=\d+ misses=(\d+)", re.M
+)
+
+
 class Simulator:
     """Runs champsim_knobbed on one trace with a given hint; caches results on disk.
 
@@ -253,6 +258,8 @@ class Simulator:
         )
         self.cache_path = Path(cache_path)
         self.cache = {}
+        # key -> {instruction pc: L1D demand misses}, for runs made with pc_stats
+        self.pc_misses = {}
         # What the cached cycles depend on. A cache is reused only if all of it matches:
         # config ids only mean something within one encoding, and cycles change with the
         # trace (re-made traces keep their name), the simulator and the instruction counts.
@@ -275,6 +282,10 @@ class Simulator:
                     for key, value in old.get("cache", {}).items()
                     if value is not None
                 }
+                self.pc_misses = {
+                    key: {int(pc): n for pc, n in value.items()}
+                    for key, value in old.get("pc_misses", {}).items()
+                }
             elif old.get("cache"):
                 print(
                     f"{self.cache_path.name}: trace, simulator, encoding or length changed; "
@@ -294,12 +305,18 @@ class Simulator:
         insert="mru",
         pc_regions_text=None,
         clear_data_regions=False,
+        pc_hints_text=None,
+        pc_stats=0,
     ):
-        """Return measured cycles for a hint or fixed PC-region map."""
+        """Return measured cycles for a hint or fixed PC-region map.
+
+        pc_hints_text is a KNOBBED_PC_HINTS file (one instruction per line). With
+        pc_stats=N the N instructions with the most L1D misses are also recorded in
+        self.pc_misses[key]."""
         with self.lock:
             if key in self.invalid:
                 return None
-            if key in self.cache:
+            if key in self.cache and not (pc_stats and key not in self.pc_misses):
                 cached = self.cache[key]
                 if cached is not None:
                     return cached
@@ -329,9 +346,21 @@ class Simulator:
             flush=True,
         )
         region_path = None
+        hints_path = None
         try:
             env = dict(os.environ, KNOBBED_HINT=hint, KNOBBED_INSERT=insert)
             env.pop("KNOBBED_PC_REGIONS", None)
+            env.pop("KNOBBED_PC_HINTS", None)
+            env.pop("KNOBBED_PC_STATS", None)
+            if pc_hints_text is not None:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", suffix=".hints", delete=False
+                ) as hints_file:
+                    hints_file.write(pc_hints_text)
+                    hints_path = hints_file.name
+                env["KNOBBED_PC_HINTS"] = hints_path
+            if pc_stats:
+                env["KNOBBED_PC_STATS"] = str(pc_stats)
             if pc_regions_text is not None or clear_data_regions:
                 env.pop("KNOBBED_REGIONS", None)
             if pc_regions_text is not None:
@@ -395,10 +424,17 @@ class Simulator:
                     message += f":\n{detail[-2000:]}"
                 raise RuntimeError(message)
             cycles = float(m.group(1))
+            misses = None
+            if pc_stats:
+                misses = {
+                    int(pc, 16): int(n) for pc, n in _PC_STATS.findall(out)
+                }
             with self.lock:
                 self.runs += 1
                 completed = self.runs
                 self.cache[key] = cycles
+                if misses is not None:
+                    self.pc_misses[key] = misses
             elapsed = time.perf_counter() - started_at
             print(
                 f"{Path(self.trace).name}: simulation {run_number} complete "
@@ -409,6 +445,8 @@ class Simulator:
         finally:
             if region_path is not None:
                 Path(region_path).unlink(missing_ok=True)
+            if hints_path is not None:
+                Path(hints_path).unlink(missing_ok=True)
             with self.lock:
                 del self.inflight[key]
             ev.set()
