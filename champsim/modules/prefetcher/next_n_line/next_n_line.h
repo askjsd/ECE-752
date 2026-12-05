@@ -2,8 +2,10 @@
 #define PREFETCHER_NEXT_N_LINE_H
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
+#include "../set_duel.h"
 #include "address.h"
 #include "modules.h"
 
@@ -35,8 +37,26 @@
 // after that. A new value takes effect on the cache's next access.
 // Starting values can be set without recompiling through the environment
 // variables NNL_DEGREE and NNL_DISTANCE.
+//
+// Set dueling (see ../set_duel.h): with DUEL_SCREEN_OUT or DUEL_CONFIGS set,
+// each candidate line is prefetched only if the (degree, distance) config of
+// the set it maps to would request it; set_knobs() then has no effect.
 struct next_n_line : public champsim::modules::prefetcher
 {
+    // One (degree, distance) pair, as a set-dueling contestant.
+    struct duel_config
+    {
+        int degree = 1;
+        int distance = 1;
+        static duel_config from(const set_duel::KeyValues& kv);
+        std::string str() const;
+        bool
+        operator==(const duel_config& o) const
+        {
+            return degree == o.degree && distance == o.distance;
+        }
+    };
+
     constexpr static int MAX_DEGREE = 16;
     constexpr static int MAX_DISTANCE = 64;
 
@@ -78,6 +98,8 @@ struct next_n_line : public champsim::modules::prefetcher
     // Private so every change goes through set_knobs() and stays in range.
     int degree = 1;
     int distance = 1;
+    set_duel::Duel<duel_config> duel;
+    bool in_warmup = true;
 };
 
 #endif

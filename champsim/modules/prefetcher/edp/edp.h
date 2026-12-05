@@ -17,6 +17,7 @@
 #include <set>
 #include <string_view>
 
+#include "../set_duel.h"
 #include "cacheStruct.hh"
 #include "champsim.h"
 #include "modules.h"
@@ -34,6 +35,26 @@ class edp : public champsim::modules::prefetcher
         int max_requests_per_target = 16;
         int l1_fill_threshold_percent = 50;
     };
+
+    // Set dueling (see ../set_duel.h): with DUEL_SCREEN_OUT or DUEL_CONFIGS
+    // set, each candidate request is kept, capped and given its fill cutoff by
+    // the knobs of the set its target line maps to; set_knobs() is then unused.
+    struct duel_config
+    {
+        knobs k;
+        static duel_config from(const set_duel::KeyValues& kv);
+        std::string str() const;
+        bool
+        operator==(const duel_config& o) const
+        {
+            return k.enabled == o.k.enabled &&
+                   k.max_requests_per_target == o.k.max_requests_per_target &&
+                   k.l1_fill_threshold_percent == o.k.l1_fill_threshold_percent;
+        }
+    };
+    bool duel_active() const { return duel.active(); }
+    // The knobs that govern a request for this byte address.
+    [[nodiscard]] const knobs& knobs_for(uint64_t byte_addr) const;
 
     // The default single-core configuration uses cpu0_L1D.
     static edp *find(std::string_view cache_name);
@@ -57,6 +78,8 @@ class edp : public champsim::modules::prefetcher
   private:
     knobs settings;
     bool initialized = false;
+    set_duel::Duel<duel_config> duel;
+    bool in_warmup = true;
 };
 
 #endif
