@@ -69,6 +69,10 @@ SUITE = [
     ("mixload",             "mixload", [], None),
     ("mixload_e4",          "mixload", ["--stream-every=4"], None),
     ("spmv",                "spmv", [], None),
+    # large code footprint: L1I misses (instruction prefetchers); 16 KiB fits in L1I
+    ("code_fit_16k",        "codewalk", ["--code-kib=16"], None),
+    *[(f"code_{o}_256k",    "codewalk", [f"--order={o}", "--code-kib=256"], None) for o in ("seq", "jump", "mixed", "random")],
+    *[(f"code_{o}_1m",      "codewalk", [f"--order={o}", "--code-kib=1024"], None) for o in ("seq", "jump")],
 ]
 
 

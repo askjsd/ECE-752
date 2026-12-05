@@ -23,6 +23,7 @@ static const kernel_t KERNELS[] = {
     {"late",            k_late,            "timeliness","memory-bound stream with minimal compute (distance tuning)"},
     {"filllevel",       k_filllevel,       "placement", "L1/L2/L3-reuse regions + one-shot region (fill-level test)"},
     {"mixload",         k_mixload,         "multi",     "pointer chase + stream in one loop (each load wants a different engine)"},
+    {"codewalk",        k_codewalk,        "icache",    "large code footprint (seq/jump/random/mixed calls): L1I misses"},
     {"spmv",            k_spmv,            "multi",     "CSR sparse matrix x vector: val/col streams + a repeating x gather"},
 };
 #define NK (int)(sizeof KERNELS / sizeof KERNELS[0])

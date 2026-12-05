@@ -17,10 +17,14 @@ LDFLAGS += -no-pie
 REPO    := $(abspath ..)
 M5_LIB  ?= $(REPO)/util/m5/build/x86/out/libm5.a
 
-SRC := main.c pfb_common.c k_pointer.c k_indirect.c k_stride.c k_stream.c k_mix.c k_multi.c
+SRC := main.c pfb_common.c k_pointer.c k_indirect.c k_stride.c k_stream.c k_mix.c k_multi.c k_code.c k_code_gen.c
 HDR := pfb.h
 
 all: pfbench pfbench_noswpf
+
+# ~1 MiB of distinct functions for codewalk (generated, not checked in)
+k_code_gen.c: gen_code.py
+	python3 gen_code.py > $@
 
 pfbench: $(SRC) $(HDR)
 	$(CC) $(CFLAGS) -o $@ $(SRC) $(LDFLAGS)
@@ -38,6 +42,6 @@ disasm: pfbench
 	@echo "wrote pfbench.dis"
 
 clean:
-	rm -f pfbench pfbench_noswpf pfbench_m5 pfbench.dis
+	rm -f pfbench pfbench_noswpf pfbench_m5 pfbench.dis k_code_gen.c
 
 .PHONY: all m5 disasm clean

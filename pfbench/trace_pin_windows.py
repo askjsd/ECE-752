@@ -50,6 +50,8 @@ SRC = [
     "k_stream.c",
     "k_mix.c",
     "k_multi.c",
+    "k_code.c",
+    "k_code_gen.c",  # made by gen_code.py (see build_pfbench)
 ]
 
 sys.path.insert(0, str(HERE))
@@ -82,6 +84,11 @@ HDRS = ["pfb.h"]
 
 
 def build_pfbench(rebuild):
+    gen, gen_src = HERE / "k_code_gen.c", HERE / "gen_code.py"
+    if not gen.is_file() or gen.stat().st_mtime < gen_src.stat().st_mtime:
+        print(f"Generating {gen} ...", flush=True)
+        with open(gen, "w") as out:
+            subprocess.run([sys.executable, str(gen_src)], stdout=out, check=True)
     clang = shutil.which("clang") or r"C:\Program Files\LLVM\bin\clang.exe"
     cflags = [
         "-O2",
