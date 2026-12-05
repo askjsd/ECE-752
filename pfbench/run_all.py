@@ -65,6 +65,10 @@ SUITE = [
     ("fill_random",         "filllevel", ["--order=random", "--one-shot=random"], None),
     ("fill_no_oneshot",     "filllevel", ["--ps=0"], None),
     ("fill_r1_only",        "filllevel", ["--p2=0", "--p3=0", "--ps=0"], None),
+    # loops whose loads want different prefetchers (per-instruction / region hints)
+    ("mixload",             "mixload", [], None),
+    ("mixload_e4",          "mixload", ["--stream-every=4"], None),
+    ("spmv",                "spmv", [], None),
 ]
 
 
