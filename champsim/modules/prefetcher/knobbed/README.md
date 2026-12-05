@@ -89,6 +89,38 @@ matching region wins within each address domain. PC-region hints are evaluated
 with four consecutive demand data accesses in a new region before the prefetcher
 switches to it, preventing brief instruction-PC transitions from churning hints.
 
+Single instructions can carry their own hint through `KNOBBED_PC_HINTS`: one
+`<pc> <key=value,...>` per line (each PC at most once). An instruction hint wins
+over every region and applies to that instruction's accesses immediately, with no
+switch delay: the loads of one loop interleave, so they would never see four
+accesses in a row. An instruction whose hint uses an engine other than `markov` is
+left out of Markov training, so its misses (a stream, say) do not break the chain a
+Markov-hinted pointer chase in the same loop follows. Without instruction hints,
+every access trains the Markov table as before. `KNOBBED_PC_STATS=<N>` prints the N
+instructions with the most L1D demand misses at the end of the run
+(`pc 0x... accesses=... misses=...`).
+
+## Instruction hints from measured misses
+
+[insn_tuning.py](../../../insn_tuning.py) tunes the `--k` instructions with the most
+L1D misses instead of regions. Its cost does not grow with k (budget B):
+
+1. Global (9 + G simulations): the staged tuner on one global hint, its 9 tier-1
+   probes (off, next-line x2, stride x3, Markov x3) and then G tries of tiers 2 and 3
+   (`--global-tries`, default 16). Every run records each instruction's misses. The
+   best global hint is the default for every instruction without its own hint.
+2. Pick the k instructions that miss most with prefetching off. The set is frozen;
+   later steps only change or drop their hints.
+3. Assign (1 simulation): each picked instruction gets the global hint (a probe or
+   the tuned default) under which it missed least.
+4. Refine (the rest of the budget): greedy moves in miss order (next-best probe,
+   level +-2, `fill=l2`, drop the hint), kept only if total cycles fall.
+
+```bash
+python champsim/insn_tuning.py --kernel k --trace k.trace --binary <champsim_knobbed> \
+    --out k.insn.json --k 16 --budget 40 --seeds 2 --warmup W --sim N
+```
+
 ## Program-region manifests
 
 The tuner consumes a static JSON sidecar, so region discovery does not depend on
@@ -113,12 +145,25 @@ static memory-operation counts, and lexical parent/nesting. Example:
 The sidecar is compiler-neutral; this repository consumes it but does not yet
 ship a compiler plugin that emits it. The ranges must describe the same linked
 program as the supplied trace. Parent ranges must contain child ranges. Regions
-with no static memory operations are ignored. The initial candidate count is
-`min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))`, with a
-default hard cap of 8. This scales small programs down rather than assigning
-8 regions unconditionally. Candidates are ranked by
-`memory_ops * 2^min(loop_depth, 8)`, then frozen for the whole tuning run; no new
-locations are added later.
+with no static memory operations are ignored.
+
+Which regions get a hint (`--region-select`):
+
+- `misses` (default): before any tuning, one profiling simulation runs with every
+  eligible region present and all of them on the default hint. Each region's L1D
+  demand misses are counted (the prefetcher prints `misses=` per region; a miss
+  inside a nested loop counts for the innermost region only). The `--regions-k`
+  regions with the most misses are hinted; regions with no misses never are.
+- `static`: no trace is used. Candidates are ranked by
+  `memory_ops * 2^min(loop_depth, 8)`.
+
+With `misses` the count is `--regions-k` (default 3; a sweep of k = 1..8 on four
+kernels found k = 1 too few and k > 4 only adding regions with a handful of
+misses). `--regions-k 0`, and `static` selection, use
+`min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))` with a default
+hard cap of 8. The count is never more than half the budget. The chosen regions are then
+frozen for the whole tuning run: tuning only changes their hints and may remove
+(merge) them; no new regions are added later.
 
 For native Windows FlagBench kernels, this repository includes a producer and
 end-to-end workflow. [make_pe_region_manifest.py](../../../make_pe_region_manifest.py)
@@ -127,8 +172,11 @@ static memory-access instructions from `llvm-objdump`. The PIN tracer records
 the executable's runtime image base; the producer relocates the static ranges
 into the low-32-bit PC address space stored in the ChampSim trace. It checks
 that the trace contains PCs in the executable, but that check does not affect
-region selection. The producer emits function ranges plus nested loop-like
-ranges inferred from static backward branches; crossing intervals are omitted.
+region selection. The producer emits a range for every function with memory
+operations (`--main-only` restores the old main-only manifest), plus nested
+loop-like ranges inferred from static backward branches; crossing intervals are
+omitted. Kernels often keep their hot loops in helper functions (`k_mix2` does),
+which a main-only manifest cannot hint separately.
 These are machine-code regions, not source-level loop annotations.
 
 Run the [FlagBench region workflow](../../../../flagbench/run_region_tuning.ps1)
@@ -161,7 +209,8 @@ Their probability adapts from trial outcomes using a Beta-smoothed estimate:
 nested-loop merges start at 0.75, other merges at 0.5, and each measured success
 or failure updates the corresponding probability. Accepted removals and learned
 probabilities persist across seeds within each tuner; removed regions are not
-reintroduced. Region selection itself never uses trace contents.
+reintroduced. With `--region-select static`, region selection never uses trace
+contents; the default `misses` selection uses one untuned profiling simulation.
 
 ## Fixed constants (never tuned; printed at the start of every run)
 

@@ -17,7 +17,7 @@ LDFLAGS += -no-pie
 REPO    := $(abspath ..)
 M5_LIB  ?= $(REPO)/util/m5/build/x86/out/libm5.a
 
-SRC := main.c pfb_common.c k_pointer.c k_indirect.c k_stride.c k_stream.c k_mix.c
+SRC := main.c pfb_common.c k_pointer.c k_indirect.c k_stride.c k_stream.c k_mix.c k_multi.c
 HDR := pfb.h
 
 all: pfbench pfbench_noswpf

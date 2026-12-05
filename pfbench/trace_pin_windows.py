@@ -49,6 +49,7 @@ SRC = [
     "k_stride.c",
     "k_stream.c",
     "k_mix.c",
+    "k_multi.c",
 ]
 
 sys.path.insert(0, str(HERE))

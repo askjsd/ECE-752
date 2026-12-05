@@ -92,6 +92,8 @@ mostly by L2, not DRAM.
 | `pollute` | hot set in L1 plus single-use cold runs | `--hot-lines --cold-every --cold-run-lines` |
 | `late` | one load per line, minimal compute | `--work --step-bytes` |
 | `filllevel` | R1/R2/R3 regions plus a one-shot region on a tick schedule | `--r1/r2/r3-lines --p2 --p3 --ps --order --one-shot` |
+| `mixload` | pointer chase and a single-use sequential stream in **one loop**, one load PC each. The chase wants Markov, the stream wants stride or next-line, so one global setting must compromise. Two list walks in the ROI (the first trains Markov) | `--nodes --walks --stream-every` |
+| `spmv` | CSR sparse matrix x vector, `sum += val[j] * x[col[j]]`: `val`/`col` are streams, `x[col[j]]` a random gather that repeats every product (`--reps`, default 2), so Markov can learn it while stride covers the streams | `--x-lines --rows --nnz-per-row --reps` |
 
 Common options: `--line --l1-lines --l2-lines --l3-lines --big-lines --seed
 --quiet --perf --pmu-raw`. Integers accept `0x`, `K`, `M` and `G`. A misspelled
@@ -118,7 +120,8 @@ never cause an R1/R2/R3 miss.
 - **Scalar, ordered accesses.** Pattern loads go through `volatile`, and the code
   is built with `-fno-tree-vectorize -fno-tree-loop-distribute-patterns
   -fno-unroll-loops`. Results go to a `volatile` sink.
-- **One load instruction per pattern.** The stride variants share one loop that
+- **One load instruction per pattern.** (`mixload` and `spmv` deliberately have
+  several, one per pattern.) The stride variants share one loop that
   selects the delta with `cmov`, and `bursts` has one load for bursts and jumps.
   This matters for PC-indexed prefetchers: unrolling would give each PC its own
   constant stride and hide the pattern. Check with `make disasm`.
@@ -180,9 +183,10 @@ blocking prefetches stalls retirement. A planned fix is to tag prefetch records 
 
 **Native: `run_all.py`, one run at a time on purpose.** Benchmarks running together
 would share L3, memory bandwidth and the memory controller, so their timings would
-measure each other. It runs 58 configurations (the kernel defaults plus sweeps of
+measure each other. It runs 61 configurations (the kernel defaults plus sweeps of
 software-prefetch distance, step size k and locality, burst length,
-`stream_holes --gap`, `late --work`, pollution-run length and fill-level ablations),
+`stream_holes --gap`, `late --work`, pollution-run length, fill-level ablations and
+the mixed-pattern `mixload`/`spmv` kernels),
 writes `results/results.csv` with one column per RESULT key, keeps every log in
 `results/logs/`, and supports `--only`, `--repeat`, `--cpu`, `--geometry host` and
 `--dry-run`. Options after `--` are passed to every run. The whole suite takes
@@ -191,7 +195,7 @@ about 0.15 s.
 **ChampSim: `run_champsim.py`, in parallel.** Tracing and simulation are
 deterministic and independent, so it runs `--trace-jobs` traces (default half the
 logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
-(default all CPUs). For the same 58 configurations it:
+(default all CPUs). For the same 61 configurations it:
 
 1. traces each ROI with DynamoRIO into `traces/` (cached: redone only when the
    command or the pfbench binary changes, or with `--force-trace`);
@@ -206,7 +210,7 @@ logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
    accuracy, coverage and timeliness, one row per benchmark and hint.
 
 **Windows: `trace_pin_windows.py`** builds `pfbench.exe` with clang and traces
-the same 58 configurations with Intel PIN, `--jobs` at a time. Like the Linux
+the same 61 configurations with Intel PIN, `--jobs` at a time. Like the Linux
 traces, each covers exactly the ROI: PIN's tracer starts at `pfb_roi_begin` and
 stops at `pfb_roi_end` (`-start_symbol`/`-stop_symbol`; `pfbench.exe` exports both
 functions so PIN finds them without debug info). Old traces, and traces made from an

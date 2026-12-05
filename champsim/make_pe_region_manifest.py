@@ -156,6 +156,7 @@ def build_manifest(
     runtime_base: int,
     main_runtime_address: int,
     instructions: tuple[Instruction, ...],
+    all_functions: bool = True,
 ) -> dict:
     """Relocate static PE RVAs to the low-32-bit PC domain recorded by PIN."""
     low_base = runtime_base & (UINT32_LIMIT - 1)
@@ -217,72 +218,80 @@ def build_manifest(
             "loop_depth": 0,
         }
     ]
-    main_start, main_end = functions[main_index]
-    main_id = f"function:main:{main_start:#x}"
-    regions.append(
-        {
-            "id": main_id,
-            "start_pc": hex(runtime_pc(main_start)),
-            "end_pc": hex(runtime_pc(main_end)),
-            "parent": "program-text",
-            "kind": "function",
-            "memory_ops": memory_counts[main_index],
-            "loop_depth": 0,
-        }
-    )
-
-    intervals = loop_intervals[main_index]
-    ordered = sorted(intervals, key=lambda interval: (interval[0], -interval[1]))
-    non_crossing = []
-    for interval in ordered:
-        start, end = interval
-        crosses_existing = any(
-            max(start, other_start) < min(end, other_end)
-            and not (
-                (start <= other_start and other_end <= end)
-                or (other_start <= start and end <= other_end)
-            )
-            for other_start, other_end in non_crossing
-        )
-        if not crosses_existing:
-            non_crossing.append(interval)
-
-    loop_ids = {
-        interval: f"loop:{main_start:#x}:{interval[0]:#x}-{interval[1]:#x}"
-        for interval in non_crossing
-    }
-    loop_depths = {}
-    for interval in sorted(
-        non_crossing, key=lambda item: (-(item[1] - item[0]), item[0])
-    ):
-        start, end = interval
-        parents = [
-            parent
-            for parent in non_crossing
-            if parent != interval
-            and parent[0] <= start
-            and end <= parent[1]
-        ]
-        parent = min(parents, key=lambda item: item[1] - item[0]) if parents else None
-        parent_id = loop_ids[parent] if parent is not None else main_id
-        depth = loop_depths[parent] + 1 if parent is not None else 1
-        loop_depths[interval] = depth
-        memory_ops = sum(
-            instruction.memory_operation
-            and start <= instruction.address - image.image_base < end
-            for instruction in instructions
-        )
+    def add_function(index, function_id):
+        """One function region plus its (non-crossing, nested) loop regions."""
+        fn_start, fn_end = functions[index]
         regions.append(
             {
-                "id": loop_ids[interval],
-                "start_pc": hex(runtime_pc(start)),
-                "end_pc": hex(runtime_pc(end)),
-                "parent": parent_id,
-                "kind": "loop",
-                "memory_ops": memory_ops,
-                "loop_depth": depth,
+                "id": function_id,
+                "start_pc": hex(runtime_pc(fn_start)),
+                "end_pc": hex(runtime_pc(fn_end)),
+                "parent": "program-text",
+                "kind": "function",
+                "memory_ops": memory_counts[index],
+                "loop_depth": 0,
             }
         )
+        ordered = sorted(
+            loop_intervals[index], key=lambda interval: (interval[0], -interval[1])
+        )
+        non_crossing = []
+        for interval in ordered:
+            start, end = interval
+            crosses_existing = any(
+                max(start, other_start) < min(end, other_end)
+                and not (
+                    (start <= other_start and other_end <= end)
+                    or (other_start <= start and end <= other_end)
+                )
+                for other_start, other_end in non_crossing
+            )
+            if not crosses_existing:
+                non_crossing.append(interval)
+
+        loop_ids = {
+            interval: f"loop:{fn_start:#x}:{interval[0]:#x}-{interval[1]:#x}"
+            for interval in non_crossing
+        }
+        loop_depths = {}
+        for interval in sorted(
+            non_crossing, key=lambda item: (-(item[1] - item[0]), item[0])
+        ):
+            start, end = interval
+            parents = [
+                parent
+                for parent in non_crossing
+                if parent != interval and parent[0] <= start and end <= parent[1]
+            ]
+            parent = min(parents, key=lambda item: item[1] - item[0]) if parents else None
+            parent_id = loop_ids[parent] if parent is not None else function_id
+            depth = loop_depths[parent] + 1 if parent is not None else 1
+            loop_depths[interval] = depth
+            memory_ops = sum(
+                instruction.memory_operation
+                and start <= instruction.address - image.image_base < end
+                for instruction in instructions
+            )
+            regions.append(
+                {
+                    "id": loop_ids[interval],
+                    "start_pc": hex(runtime_pc(start)),
+                    "end_pc": hex(runtime_pc(end)),
+                    "parent": parent_id,
+                    "kind": "loop",
+                    "memory_ops": memory_ops,
+                    "loop_depth": depth,
+                }
+            )
+
+    main_start = functions[main_index][0]
+    add_function(main_index, f"function:main:{main_start:#x}")
+    if all_functions:
+        # Also every other function that touches memory: kernels often keep their hot
+        # loops in helper functions, which a main-only manifest cannot hint separately.
+        for index, (fn_start, _) in enumerate(functions):
+            if index != main_index and memory_counts[index] > 0:
+                add_function(index, f"function:{fn_start:#x}")
     return {"version": 1, "regions": regions}
 
 
@@ -358,6 +367,12 @@ def main() -> None:
     parser.add_argument("--trace", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument(
+        "--main-only",
+        action="store_true",
+        help="only main and its loops (the old behaviour); by default every function "
+        "with memory operations gets a region, plus its loops",
+    )
+    parser.add_argument(
         "--objdump",
         default=shutil.which("llvm-objdump"),
         help="llvm-objdump executable (default: search PATH)",
@@ -382,6 +397,7 @@ def main() -> None:
             runtime_base,
             main_address,
             parse_disassembly(result.stdout),
+            all_functions=not args.main_only,
         )
         matched_pcs, matched_functions = validate_trace_alignment(
             args.trace, manifest

@@ -177,6 +177,11 @@ using knobbed_pf::trigger_mode;
 //       data-address regions: <start> <end> <key=value,...>
 //   KNOBBED_PC_REGIONS=<file>
 //       instruction-PC regions: <start> <end> <key=value,...>
+//   KNOBBED_PC_HINTS=<file>
+//       single-instruction hints: <pc> <key=value,...>. They win over every region
+//       and apply to that instruction's own accesses at once (no switch delay).
+//   KNOBBED_PC_STATS=<N>
+//       print the N instructions with the most L1D demand misses at the end
 // Both files use byte-address half-open ranges; '#' starts a comment. A
 // region starts from the default hint and overrides only listed keys.
 // A malformed setting is a fatal error so a typo never silently runs the
@@ -228,6 +233,38 @@ void knobbed::load_environment()
   };
   load_regions("KNOBBED_REGIONS", false);
   load_regions("KNOBBED_PC_REGIONS", true);
+  if (const char* path = std::getenv("KNOBBED_PC_HINTS")) {
+    std::ifstream in(path);
+    if (!in) {
+      std::fprintf(stderr, "[knobbed] cannot open KNOBBED_PC_HINTS file %s\n", path);
+      std::exit(1);
+    }
+    std::string line;
+    while (std::getline(in, line)) {
+      line = line.substr(0, line.find('#'));
+      std::stringstream ss(line);
+      std::string pc_text, rest;
+      if (!(ss >> pc_text))
+        continue;
+      std::getline(ss, rest);
+      hint h = regions[0].configured;
+      if (!h.apply(rest, &err)) {
+        std::fprintf(stderr, "[knobbed] %s: %s\n", path, err.c_str());
+        std::exit(1);
+      }
+      const auto pc = std::stoull(pc_text, nullptr, 0);
+      if (insn_hint_idx.count(pc)) {
+        std::fprintf(stderr, "[knobbed] %s: instruction %#llx listed twice\n", path, static_cast<unsigned long long>(pc));
+        std::exit(1);
+      }
+      const auto idx = add_region(pc, pc + 1, h);
+      regions[idx].code_pc = true;
+      regions[idx].insn = true;
+      insn_hint_idx[pc] = idx;
+    }
+  }
+  if (const char* n = std::getenv("KNOBBED_PC_STATS"))
+    pc_stats_top = std::stoull(n);
 }
 
 // Called once by ChampSim before simulation. Region 0 is the catch-all default;
@@ -240,6 +277,9 @@ void knobbed::prefetcher_initialize()
   pending_region_accesses = 0;
   region_switches = 0;
   has_pc_regions = false;
+  insn_hint_idx.clear();
+  pc_stats.clear();
+  pc_stats_top = 0;
   regions.emplace_back(); // default region covers every address
   load_environment();
   const auto& h = regions[0].configured;
@@ -289,7 +329,7 @@ void knobbed::set_region_hint(std::size_t idx, const hint& h)
 std::size_t knobbed::find_region(uint64_t data_addr, uint64_t instruction_pc) const
 {
   for (std::size_t i = regions.size(); i-- > 1;)
-    if (regions[i].code_pc && instruction_pc >= regions[i].start && instruction_pc < regions[i].end)
+    if (regions[i].code_pc && !regions[i].insn && instruction_pc >= regions[i].start && instruction_pc < regions[i].end)
       return i;
   for (std::size_t i = regions.size(); i-- > 1;)
     if (!regions[i].code_pc && data_addr >= regions[i].start && data_addr < regions[i].end)
@@ -332,8 +372,16 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
 
   const champsim::block_number cl_addr{addr};
   const uint64_t blk = cl_addr.to<uint64_t>();
+  if (pc_stats_top) {
+    auto& st = pc_stats[ip.to<uint64_t>()];
+    ++st.accesses;
+    st.misses += !cache_hit;
+  }
+  const auto insn_it = insn_hint_idx.find(ip.to<uint64_t>());
   const auto observed_region = find_region(addr.to<uint64_t>(), ip.to<uint64_t>());
-  if (has_pc_regions) {
+  if (insn_it != insn_hint_idx.end()) {
+    // Instruction hint: used for this access only; the region state is untouched.
+  } else if (has_pc_regions) {
     if (observed_region == active_region_idx) {
       pending_region_accesses = 0;
       pending_region_idx = active_region_idx;
@@ -353,7 +401,7 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
   } else {
     active_region_idx = observed_region;
   }
-  const auto ridx = active_region_idx;
+  const auto ridx = insn_it != insn_hint_idx.end() ? insn_it->second : active_region_idx;
   auto& reg = regions[ridx];
   ++reg.epoch.demand_accesses;
   ++reg.total.demand_accesses;
@@ -401,8 +449,13 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
   // ---- 3a. miss-correlation learning (for source=markov) -------------------
   // Learn "after a miss on A, the next miss was B". Trained on misses and on
   // first uses of prefetched blocks, so the chain stays complete once prefetching
-  // has turned the misses into hits. Always trained, like the stride table.
-  if (!cache_hit || useful_prefetch) {
+  // has turned the misses into hits. Trained whatever the engine, like the stride table (see the exception below).
+  // An instruction whose own hint uses another engine is left out of the chain, so
+  // its misses (e.g. a stream interleaved with a pointer chase) do not break the
+  // links a Markov-hinted instruction depends on. Without instruction hints every
+  // access trains, as before.
+  const bool markov_trains = insn_it == insn_hint_idx.end() || regions[insn_it->second].configured.source == stride_source::MARKOV;
+  if (markov_trains && (!cache_hit || useful_prefetch)) {
     if (have_last_miss && last_miss != blk) {
       // put() makes the link the newest, so the table is LRU by training use and
       // the oldest link is the one dropped when it is full.
@@ -635,6 +688,7 @@ void knobbed::prefetcher_cycle_operate()
     in_warmup = false;
     for (auto& r : regions)
       r.total = {};
+    pc_stats.clear();
   }
   // Forget prefetches whose outcome we can no longer observe. An in-flight
   // prefetch that never produced a fill (block already present, or merged with
@@ -687,15 +741,25 @@ void knobbed::prefetcher_final_stats()
     const auto& r = regions[i];
     const auto& t = r.total;
     if (i > 0 || t.demand_accesses)
-      std::printf("[knobbed %s] region %zu (%s) [%#llx,%#llx) accesses=%llu final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
+      std::printf("[knobbed %s] region %zu (%s) [%#llx,%#llx) accesses=%llu misses=%llu final level=%d (distance=%d degree=%d) changes=%llu | issued=%llu lower=%llu useful=%llu "
                   "(timely=%llu late=%llu lower=%llu) unused_evicted=%llu early_hurtful=%llu | accuracy=%.3f coverage=%.3f timeliness=%.3f\n",
-                  intern_->NAME.c_str(), i, r.code_pc ? "pc" : (i == 0 ? "default" : "data"), static_cast<unsigned long long>(r.start), static_cast<unsigned long long>(r.end),
-                  static_cast<unsigned long long>(t.demand_accesses), r.active.level, r.active.distance(),
+                  intern_->NAME.c_str(), i, r.insn ? "insn" : r.code_pc ? "pc" : (i == 0 ? "default" : "data"), static_cast<unsigned long long>(r.start), static_cast<unsigned long long>(r.end),
+                  static_cast<unsigned long long>(t.demand_accesses), static_cast<unsigned long long>(t.demand_misses), r.active.level, r.active.distance(),
                   r.active.degree(), static_cast<unsigned long long>(r.throttle_changes), static_cast<unsigned long long>(t.issued),
                   static_cast<unsigned long long>(t.issued_lower), static_cast<unsigned long long>(t.useful()),
                   static_cast<unsigned long long>(t.useful_timely), static_cast<unsigned long long>(t.useful_late),
                   static_cast<unsigned long long>(t.useful_lower), static_cast<unsigned long long>(t.unused_evicted),
                   static_cast<unsigned long long>(t.early_hurtful), t.accuracy(), t.coverage(), t.timeliness());
+  }
+  if (pc_stats_top) {
+    std::vector<std::pair<uint64_t, pc_stat>> top(pc_stats.begin(), pc_stats.end());
+    const auto n = std::min(pc_stats_top, top.size());
+    std::partial_sort(top.begin(), top.begin() + static_cast<std::ptrdiff_t>(n), top.end(), [](const auto& a, const auto& b) {
+      return a.second.misses != b.second.misses ? a.second.misses > b.second.misses : a.first < b.first;
+    });
+    for (std::size_t i = 0; i < n; ++i)
+      std::printf("[knobbed %s] pc %#llx accesses=%llu misses=%llu\n", intern_->NAME.c_str(), static_cast<unsigned long long>(top[i].first),
+                  static_cast<unsigned long long>(top[i].second.accesses), static_cast<unsigned long long>(top[i].second.misses));
   }
   std::printf("[knobbed %s] region switches: %llu (threshold=%u consecutive accesses)\n", intern_->NAME.c_str(),
               static_cast<unsigned long long>(region_switches), REGION_SWITCH_ACCESSES);

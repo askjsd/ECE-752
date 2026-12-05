@@ -54,12 +54,38 @@ class PERegionManifestTests(unittest.TestCase):
                 Instruction(0x140001300, True),
                 Instruction(0x140001301, True),
             ),
+            all_functions=False,
         )
         root, main = manifest["regions"]
         self.assertEqual((root["start_pc"], root["end_pc"]), ("0x81d71000", "0x81d72000"))
         self.assertEqual((main["start_pc"], main["end_pc"]), ("0x81d71300", "0x81d71380"))
         self.assertEqual(root["memory_ops"], 3)
         self.assertEqual(main["memory_ops"], 2)
+
+    def test_manifest_includes_other_memory_functions_by_default(self):
+        image = PEImage(
+            image_base=0x140000000,
+            text_rva=0x1000,
+            text_size=0x1000,
+            functions=((0x1100, 0x1200), (0x1300, 0x1380), (0x1400, 0x1410)),
+        )
+        manifest = build_manifest(
+            image,
+            runtime_base=0x181D70000,
+            main_runtime_address=0x181D71300,
+            instructions=(
+                Instruction(0x140001100, True),   # helper function with a load
+                Instruction(0x140001300, True),   # main
+                Instruction(0x140001400, False),  # function with no memory ops
+            ),
+        )
+        ids = [region["id"] for region in manifest["regions"]]
+        self.assertEqual(
+            ids, ["program-text", "function:main:0x1300", "function:0x1100"]
+        )
+        helper = manifest["regions"][2]
+        self.assertEqual(helper["parent"], "program-text")
+        self.assertEqual((helper["start_pc"], helper["end_pc"]), ("0x81d71100", "0x81d71200"))
 
     def test_manifest_builds_nested_static_loop_regions(self):
         image = PEImage(

@@ -133,6 +133,7 @@ K(chase) K(jump) K(gather) K(scatter) K(gather2)
 K(stride) K(stride_overflow) K(stride_alt) K(stride_zigzag) K(bursts)
 K(stream) K(stream_rev) K(stream_holes)
 K(phase) K(pollute) K(late) K(filllevel)
+K(mixload) K(spmv)
 #undef K
 
 /* Default size of a "large" region in lines: 16x L1 (8192 lines, 512 KiB). Every
