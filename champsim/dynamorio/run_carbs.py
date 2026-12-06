@@ -304,8 +304,9 @@ def main():
         )
 
     repo = os.path.abspath(args.repo)
-    if repo not in sys.path:
-        sys.path.insert(0, repo)
+    benchmarks = os.path.join(repo, "benchmarks")
+    if benchmarks not in sys.path:
+        sys.path.insert(0, benchmarks)
     from flagbench.tuners import (
         LUT,
         carbs,
@@ -323,7 +324,7 @@ def main():
         pin = tracer = None
         dr_root = os.path.abspath(args.dynamorio)
     out = os.path.abspath(args.out)
-    source = os.path.join(repo, "flagbench", "kernels", args.kernel + ".c")
+    source = os.path.join(repo, "benchmarks", "flagbench", "kernels", args.kernel + ".c")
     os.makedirs(os.path.join(out, "binaries"), exist_ok=True)
     os.makedirs(os.path.join(out, "traces"), exist_ok=True)
     os.makedirs(os.path.join(out, "simulations"), exist_ok=True)
@@ -417,7 +418,7 @@ def main():
             )
 
     reference_source = os.path.join(
-        repo, "flagbench", "kernels", args.kernel + ".c"
+        repo, "benchmarks", "flagbench", "kernels", args.kernel + ".c"
     )
     reference_binary = os.path.join(
         out, "reference.exe" if os.name == "nt" else "reference"

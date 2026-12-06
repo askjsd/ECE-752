@@ -8,7 +8,7 @@ natively (with Linux perf counters), under gem5 (m5 ROI markers), and as a
 DynamoRIO → ChampSim trace that starts at the ROI.
 
 ```bash
-cd pfbench && make                    # pfbench + pfbench_noswpf
+cd benchmarks/pfbench && make         # pfbench + pfbench_noswpf (from the repo root)
 ./pfbench                             # list kernels
 ./pfbench gather --help               # options of one kernel
 ./pfbench gather --dist=64            # one run -> one RESULT line
@@ -18,7 +18,7 @@ cd pfbench && make                    # pfbench + pfbench_noswpf
 ## Target geometry
 
 Default working-set sizes come from the target hierarchy. It matches
-[champsim_config.json](../champsim/champsim_config.json): L1D 64 sets × 8 ways,
+[champsim_config.json](../../champsim/champsim_config.json): L1D 64 sets × 8 ways,
 L2 512 × 8, LLC 1024 × 16, with 64 B lines.
 
 | Level | Lines | Bytes | Flag |
@@ -32,7 +32,7 @@ The line size is set with `--line`.
 **Every kernel except `filllevel` is an L1-only study.** A "large" region is
 16 × L1 by default (`--big-lines`, 8,192 lines, 512 KiB), which only has to be far
 bigger than L1. Simulate these kernels with
-[champsim_config_knobbed_l1only.json](../champsim/champsim_config_knobbed_l1only.json).
+[champsim_config_knobbed_l1only.json](../../champsim/champsim_config_knobbed_l1only.json).
 It is the knobbed config with L2 and LLC reduced to one 1-cycle line each, so an
 L1D miss costs a DRAM access:
 
@@ -147,7 +147,7 @@ measured loop. Setup and warm-up stay outside.
          LD_LIBRARY_PATH=~/pin-dl/libs/usr/lib/x86_64-linux-gnu
   ./run_champsim.py                 # every benchmark: trace + simulate, in parallel
   # or one by hand:
-  ../champsim/dr_trace/trace_dr.sh -o gather.champsim.xz -S pfb_roi_begin -E pfb_roi_end \
+  ../../champsim/dr_trace/trace_dr.sh -o gather.champsim.xz -S pfb_roi_begin -E pfb_roi_end \
       -t 5000000 -- ./pfbench gather --dist=16
   KNOBBED_HINT="source=stride,level=4,throttle=0" \
       ~/champsim-knobbed-l1only/bin/champsim_knobbed_l1only \
@@ -163,7 +163,7 @@ measured loop. Setup and warm-up stay outside.
 
 ### Caveat: software prefetches in ChampSim traces
 
-[to_champsim.py](../champsim/dr_trace/to_champsim.py) records
+[to_champsim.py](../../champsim/dr_trace/to_champsim.py) records
 `prefetch*` instructions as ordinary loads. In ChampSim a software prefetch
 therefore (a) holds an LQ/ROB entry and **blocks retirement until its data
 arrives**, unlike a real `PREFETCHh`, which retires immediately, (b) loses its

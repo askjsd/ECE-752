@@ -88,7 +88,7 @@ export PATH=~/shim:$PATH
 ```bash
 export LD_LIBRARY_PATH=$PWD/libs/usr/lib/x86_64-linux-gnu
 export PATH=~/shim:$PATH
-export PYTHONPATH=$PWD              # repo root, so flagbench imports work
+export PYTHONPATH=$PWD/benchmarks:$PWD   # so flagbench imports work
 ```
 
 ## Run an experiment

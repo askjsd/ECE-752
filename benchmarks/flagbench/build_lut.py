@@ -87,7 +87,7 @@ def main():
                 "compile_failures": sum(not b["compiled_ok"] for b in builds.values()),
                 "incorrect_binaries": len({b["binary_hash"] for b in builds.values() if b["compiled_ok"]
                                            and b["binary_hash"] in sims and sims[b["binary_hash"]]["checksum"] != ref}),
-                "gem5": g5, "gem5_config": "flagbench/sim_config.py (see docstring)",
+                "gem5": g5, "gem5_config": "benchmarks/flagbench/sim_config.py (see docstring)",
                 "gem5_config_source": open(F.SIM_CONFIG).read(),
                 "kernel_source": open(os.path.join(F.KERNEL_DIR, k + ".c")).read()}
         det = os.path.join(kd, "determinism.json")

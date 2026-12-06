@@ -178,7 +178,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     repo = Path(args.repo).resolve()
     champsim_root = Path(args.champsim_root).resolve()
-    source = repo / "flagbench" / "kernels" / f"{args.kernel}.c"
+    source = repo / "benchmarks" / "flagbench" / "kernels" / f"{args.kernel}.c"
     if args.trace_backend == "pin":
         if not args.pin or not args.tracer:
             ap.error("--trace-backend pin requires --pin and --tracer")
@@ -437,7 +437,7 @@ def main():
     # the search space. CARBS keeps its 0.5 probability prior and samples first.
     lut = OnlineLUT(len(flags), None, measure)
     lut.names = flags
-    sys.path.insert(0, str(Path(args.repo).resolve()))
+    sys.path.insert(0, str(Path(args.repo).resolve() / "benchmarks"))
     from flagbench import tuners
 
     if args.compare:

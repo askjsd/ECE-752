@@ -2,9 +2,9 @@
 """Generate ChampSim PIN traces for every pfbench configuration on native Windows.
 
 Usage (PowerShell, from repo root):
-  python pfbench\\trace_pin_windows.py
-  python pfbench\\trace_pin_windows.py --only gather,jump
-  python pfbench\\trace_pin_windows.py --jobs 8     # trace 8 benchmarks at a time
+  python benchmarks\\pfbench\\trace_pin_windows.py
+  python benchmarks\\pfbench\\trace_pin_windows.py --only gather,jump
+  python benchmarks\\pfbench\\trace_pin_windows.py --jobs 8     # trace 8 benchmarks at a time
 
 Each trace covers exactly the measured region (ROI): the PIN tracer starts at
 pfb_roi_begin and stops at pfb_roi_end (-start_symbol / -stop_symbol), like
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+ROOT = HERE.parents[1]  # benchmarks/pfbench -> repo root
 TRACER = (
     ROOT
     / "champsim"
@@ -123,7 +123,7 @@ def main():
     ap.add_argument(
         "--out",
         default=str(HERE / "traces"),
-        help="Trace output directory (default: pfbench/traces)",
+        help="Trace output directory (default: benchmarks/pfbench/traces)",
     )
     ap.add_argument(
         "--only",

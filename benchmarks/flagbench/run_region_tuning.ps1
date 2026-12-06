@@ -15,8 +15,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$kernelDir = Join-Path $repoRoot "flagbench\kernels"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$kernelDir = Join-Path $repoRoot "benchmarks\flagbench\kernels"
 if ([string]::IsNullOrWhiteSpace($PinRoot)) {
     throw "Set PIN_ROOT to your Intel PIN installation or pass -PinRoot."
 }

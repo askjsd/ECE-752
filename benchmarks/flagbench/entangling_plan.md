@@ -184,17 +184,17 @@ from immediate issuance-policy changes.
 
 ## 4. gem5 integration work identified in this repository
 
-Relevant existing code is in [Prefetcher.py](../src/mem/cache/prefetch/Prefetcher.py),
-[base.hh](../src/mem/cache/prefetch/base.hh), [base.cc](../src/mem/cache/prefetch/base.cc),
-[queued.hh](../src/mem/cache/prefetch/queued.hh), and
-[queued.cc](../src/mem/cache/prefetch/queued.cc).
+Relevant existing code is in [Prefetcher.py](../../src/mem/cache/prefetch/Prefetcher.py),
+[base.hh](../../src/mem/cache/prefetch/base.hh), [base.cc](../../src/mem/cache/prefetch/base.cc),
+[queued.hh](../../src/mem/cache/prefetch/queued.hh), and
+[queued.cc](../../src/mem/cache/prefetch/queued.cc).
 No Entangling implementation is listed in the current prefetch directory or
 declared in the inspected `Prefetcher.py`; integrating it is prerequisite work.
 
 1. **Attach the right prefetcher.** Add an Entangling SimObject and implementation,
-   register it in [SConscript](../src/mem/cache/prefetch/SConscript), and attach it
+   register it in [SConscript](../../src/mem/cache/prefetch/SConscript), and attach it
    explicitly to L1I in the chosen cache hierarchy. The current stdlib
-   [L1ICache](../src/python/gem5/components/cachehierarchies/classic/caches/l1icache.py)
+   [L1ICache](../../src/python/gem5/components/cachehierarchies/classic/caches/l1icache.py)
    instantiates `StridePrefetcher` by default; that class has `on_inst=False`.
    A prefetcher object being present does not establish instruction prefetching.
 2. **Verify the observed instruction stream.** Entangling needs source hits as
