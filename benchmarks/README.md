@@ -7,7 +7,7 @@ per-instruction hints, set dueling, the WarmStart learner), in one place.
 
 | folder | in git | what it is |
 |---|---|---|
-| [pfbench/](pfbench/README.md) | yes | prefetcher stress kernels: the 83-configuration suite (`run_all.py`), including the mixed-pattern `mixload`/`spmv`, the instruction-cache test `codewalk` and the long learner scenarios `marathon` |
+| [pfbench/](pfbench/README.md) | yes | prefetcher stress kernels and their suite (`run_all.py`): one access pattern per kernel, plus (on the branches that add them) the mixed-pattern `mixload`/`spmv`, the instruction-cache test `codewalk` and the long learner scenarios `marathon` |
 | [flagbench/](flagbench/README.md) | yes | compiler-flag kernels and the CARBS / random / hill-climbing tuners (`flagbench/tuners.py`, imported by `champsim/knob_carbs.py` and others) |
 | `custom/` | yes | one-off kernels: `k_mix2s.c` (`k_mix2` scaled to ~12 M instructions) and `k_mixload.c` (stream + pointer chase in one loop) |
 | `tools/` | yes | `make_elf_manifest.py` (region manifest from an ELF and a trace) and `fakem5/gem5/m5ops.h` (ROI markers for tracing flagbench) |
@@ -26,7 +26,7 @@ contain software-prefetch addresses: the project models hardware prefetchers onl
 
 | path | traces | what it is | warm-up / simulation used |
 |---|---|---|---|
-| `pfbench/traces/` (inside pfbench, also not in git) | 58 | the pfbench suite, one pattern per kernel; `*.json` holds each trace's command (`pfbench/run_champsim.py --trace-only` remakes them) | first 20% / rest; half for `chase*`, `jump*` |
+| `pfbench/traces/` (inside pfbench, also not in git) | one per suite entry | the pfbench suite, one pattern per kernel (software-prefetch variants are not in the suite); `*.json` holds each trace's command (`pfbench/run_champsim.py --trace-only` remakes them) | first 20% / rest; half for `chase*`, `jump*` |
 | `traces/multi/` | 3 | `mixload`, `mixload_e4`, `spmv`: loads that want different prefetchers | half / rest |
 | `traces/codewalk/` | 16 | `c_<order>_<KiB>` = `pfbench codewalk --order=<order> --code-kib=<KiB>`, orders seq/jump/mixed/random, 16/64/256/1024 KiB | first 25% / rest |
 | `traces/marathon/` | 15 | `pfbench marathon --scenario=<name>`; `steady_<phase>` = `--scenario=steady --phase=<phase>` (28-94 M instructions; `steady_pollute` stops at the 100 M trace cap) | 1 M / rest |
