@@ -11,7 +11,7 @@ DynamoRIO → ChampSim trace that starts at the ROI.
 cd benchmarks/pfbench && make         # pfbench + pfbench_noswpf (from the repo root)
 ./pfbench                             # list kernels
 ./pfbench gather --help               # options of one kernel
-./pfbench gather --dist=64            # one run -> one RESULT line
+./pfbench gather                      # one run -> one RESULT line
 ./run_all.py --cpu 2                  # whole suite -> results/results.csv
 ```
 
@@ -148,7 +148,7 @@ measured loop. Setup and warm-up stay outside.
   ./run_champsim.py                 # every benchmark: trace + simulate, in parallel
   # or one by hand:
   ../../champsim/dr_trace/trace_dr.sh -o gather.champsim.xz -S pfb_roi_begin -E pfb_roi_end \
-      -t 5000000 -- ./pfbench gather --dist=16
+      -t 5000000 -- ./pfbench gather
   KNOBBED_HINT="source=stride,level=4,throttle=0" \
       ~/champsim-knobbed-l1only/bin/champsim_knobbed_l1only \
       --warmup-instructions 12000 --simulation-instructions 48000 gather.champsim.xz
@@ -161,27 +161,20 @@ measured loop. Setup and warm-up stay outside.
   `--simulation-instructions` ChampSim replays the trace from the start when it
   runs out.
 
-### Caveat: software prefetches in ChampSim traces
+### Software prefetches are not modelled
 
-[to_champsim.py](../../champsim/dr_trace/to_champsim.py) records
-`prefetch*` instructions as ordinary loads. In ChampSim a software prefetch
-therefore (a) holds an LQ/ROB entry and **blocks retirement until its data
-arrives**, unlike a real `PREFETCHh`, which retires immediately, (b) loses its
-locality hint and always fills L1, and (c) is counted as a demand `LOAD`. The
-software-prefetch speedups ChampSim reports are therefore conservative, and the
-locality sweep is meaningful natively and in gem5 only. Comparing degrees is also
-unreliable: in ChampSim `jump --dist=8` gives IPC 0.202 at k=1 but 0.171 at k=4,
-while natively k=4 is fastest (5.0 against 6.3 ns per hop), because a batch of k
-blocking prefetches stalls retirement. A planned fix is to tag prefetch records in
-`to_champsim.py` and have `ooo_cpu` issue them as non-blocking L1D prefetches
-(ChampSim's input format has no prefetch flag).
+This project studies hardware prefetchers, so the suite has no software-prefetch
+configurations. The kernels keep their software-prefetch options (`gather --dist`,
+`jump --k/--dist`, `--locality`, ...) for native runs, but ChampSim traces do not model
+them: the DynamoRIO converter records prefetch instructions without their addresses, so a
+software prefetch simulates as an instruction that fetches nothing.
 
 ## Runners
 
 **Native: `run_all.py`, one run at a time on purpose.** Benchmarks running together
 would share L3, memory bandwidth and the memory controller, so their timings would
-measure each other. It runs 58 configurations (the kernel defaults plus sweeps of
-software-prefetch distance, step size k and locality, burst length,
+measure each other. It runs 39 configurations (the kernel defaults plus sweeps of
+burst length,
 `stream_holes --gap`, `late --work`, pollution-run length and fill-level ablations),
 writes `results/results.csv` with one column per RESULT key, keeps every log in
 `results/logs/`, and supports `--only`, `--repeat`, `--cpu`, `--geometry host` and
@@ -191,7 +184,7 @@ about 0.15 s.
 **ChampSim: `run_champsim.py`, in parallel.** Tracing and simulation are
 deterministic and independent, so it runs `--trace-jobs` traces (default half the
 logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
-(default all CPUs). For the same 58 configurations it:
+(default all CPUs). For the same 39 configurations it:
 
 1. traces each ROI with DynamoRIO into `traces/` (cached: redone only when the
    command or the pfbench binary changes, or with `--force-trace`);
@@ -206,7 +199,7 @@ logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
    accuracy, coverage and timeliness, one row per benchmark and hint.
 
 **Windows: `trace_pin_windows.py`** builds `pfbench.exe` with clang and traces
-the same 58 configurations with Intel PIN, `--jobs` at a time. Like the Linux
+the same 39 configurations with Intel PIN, `--jobs` at a time. Like the Linux
 traces, each covers exactly the ROI: PIN's tracer starts at `pfb_roi_begin` and
 stops at `pfb_roi_end` (`-start_symbol`/`-stop_symbol`; `pfbench.exe` exports both
 functions so PIN finds them without debug info). Old traces, and traces made from an
@@ -222,12 +215,9 @@ older `pfbench.exe`, are made again automatically. Not yet run on Windows.
 - `stream_holes --gap=128`, L1-only ChampSim, knobbed stride prefetching, useful
   out of issued prefetches: 441/475 at distance 1, 153/671 at distance 4, 0/973 at
   distance 8. Prefetching too early gets the line evicted, as intended.
-- `gather` software prefetching, full ChampSim config: IPC 0.456 → 0.570.
 - `chase` with the knobbed Markov source, L1-only ChampSim, IPC: off 0.070,
   (1,1) 0.120, (1,2) 0.160, (1,8) 0.302, (2,4) 0.249, (4,4) 0.286. The ROI holds
   two traversals so the first can train the prefetcher.
-- `jump`, step size k = number of next nodes prefetched: natively 21.5 ns per hop
-  with no prefetching, 6.3 at k=1, 5.0 at k=4.
 - Page crossing in ChampSim, using a separate sequential-list trace (not part of
   this suite), knobbed next-line at level 7 (distance 8): IPC 0.254 with the old
   page limit, 0.370 with virtual-only mode hard-wired. IPC no longer falls as the
@@ -263,11 +253,10 @@ older `pfbench.exe`, are made again automatically. Not yet run on Windows.
   instructions) and knob tuning on them matched the default on 51 of 56. It now
   starts at `pfb_roi_begin`; this has been tested on Linux with a stub `pin.exe`
   only.
-- Non-blocking software prefetches in ChampSim (see the caveat above).
 
 **Caveats**
 
-- Software prefetches are modelled as blocking loads in ChampSim (above).
+- Software prefetches are not modelled in ChampSim (above).
   Compare distance and k natively, or treat ChampSim's numbers as a lower bound.
 - `chase` needs ChampSim warm-up covering the first traversal (about `--nodes` ×
   5 instructions) for a Markov prefetcher to have learned the chain.
