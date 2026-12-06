@@ -6,7 +6,7 @@ results in champsim/results/knob-carbs*/ can be understood. Use knob_carbs.py (v
 Run the existing flagbench tuners (CARBS, random search, hill climbing) over the
 knobbed prefetcher's knobs instead of compiler flags.
 
-The tuners in flagbench/tuners.py search a space of N on/off "flags" and only need an
+The tuners in benchmarks/flagbench/tuners.py search a space of N on/off "flags" and only need an
 object with .n, .o3, .evaluate(config_id), .bits(config_id) and .to_id(bits). Here a
 config id is a 16-bit pattern that is decoded into a KNOBBED_HINT string, and
 evaluate() runs the champsim_knobbed simulator on one trace and returns cycles
@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))  # repo root, for flagbench.tuners
+sys.path.insert(0, str(HERE.parent / "benchmarks"))  # for flagbench.tuners
 from flagbench import tuners  # noqa: E402
 
 N_BITS = 16

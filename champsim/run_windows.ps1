@@ -117,7 +117,7 @@ if ($LASTEXITCODE -ne 0) {
 
 if (-not $NoGraphs) {
     $graphs = Join-Path $Output "graphs"
-    $flagbenchDir = Join-Path $repo "flagbench"
+    $flagbenchDir = Join-Path $repo "benchmarks\flagbench"
     $evaluationArgs = @(
         (Join-Path $flagbenchDir "evaluate.py"),
         "--luts", $Output,

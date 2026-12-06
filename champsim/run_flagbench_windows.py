@@ -3,7 +3,7 @@
 
 Two modes:
   1. Default (compiler-flag tuning):
-     Compiles every kernel in flagbench/kernels/*.c with WSL MinGW (x86_64-w64-mingw32-gcc)
+     Compiles every kernel in benchmarks/flagbench/kernels/*.c with WSL MinGW (x86_64-w64-mingw32-gcc)
      so all GCC flags work, traces with Windows Intel PIN (champsim_tracer.dll), and simulates
      with native Windows ChampSim (defaults to C:\\champsim-knobbed-win\\bin\\champsim_knobbed
      if present, else champsim/source-windows/bin/champsim.exe).
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHAMPSIM = Path(__file__).resolve().parent
 UPSTREAM = CHAMPSIM / "source-windows"
 TRACER = UPSTREAM / "tracer" / "pin" / "obj-intel64" / "champsim_tracer.dll"
-KERNELS_DIR = ROOT / "flagbench" / "kernels"
+KERNELS_DIR = ROOT / "benchmarks" / "flagbench" / "kernels"
 
 if str(CHAMPSIM) not in sys.path:
     sys.path.insert(0, str(CHAMPSIM))
@@ -248,7 +248,7 @@ def main():
         output.mkdir(parents=True, exist_ok=True)
         bin_dir = output / "binaries"
         trace_dir = output / "traces"
-        env = dict(os.environ, PYTHONPATH=str(ROOT))
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "benchmarks"), str(ROOT)]))
         for kernel in args.kernels:
             exe = bin_dir / f"{kernel}.exe"
             trace = trace_dir / f"{kernel}.champsimtrace"
@@ -295,8 +295,8 @@ def main():
         if not args.skip_tests:
             run_stage(
                 "tuner unit tests",
-                [sys.executable, str(ROOT / "flagbench" / "test_tuners.py")],
-                cwd=ROOT / "flagbench",
+                [sys.executable, str(ROOT / "benchmarks" / "flagbench" / "test_tuners.py")],
+                cwd=ROOT / "benchmarks" / "flagbench",
             )
         run_stage(
             "summary",
@@ -363,8 +363,8 @@ def main():
     if not args.skip_tests:
         run_stage(
             "tuner unit tests",
-            [sys.executable, str(ROOT / "flagbench" / "test_tuners.py")],
-            cwd=ROOT / "flagbench",
+            [sys.executable, str(ROOT / "benchmarks" / "flagbench" / "test_tuners.py")],
+            cwd=ROOT / "benchmarks" / "flagbench",
         )
 
     if not args.no_graphs:
@@ -374,7 +374,7 @@ def main():
             "evaluate.py",
             [
                 sys.executable,
-                str(ROOT / "flagbench" / "evaluate.py"),
+                str(ROOT / "benchmarks" / "flagbench" / "evaluate.py"),
                 "--luts",
                 str(output),
                 "--out",
@@ -388,7 +388,7 @@ def main():
                 "--min-denom-frac",
                 "0",
             ],
-            cwd=ROOT / "flagbench",
+            cwd=ROOT / "benchmarks" / "flagbench",
         )
     print(f"\nDone. Results: {output}")
 

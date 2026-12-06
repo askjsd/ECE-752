@@ -297,8 +297,8 @@ def main():
     if not args.skip_tests:
         run_stage(
             "tuner unit tests",
-            [sys.executable, str(ROOT / "flagbench" / "test_tuners.py")],
-            cwd=ROOT / "flagbench",
+            [sys.executable, str(ROOT / "benchmarks" / "flagbench" / "test_tuners.py")],
+            cwd=ROOT / "benchmarks" / "flagbench",
         )
 
     if not args.no_graphs:
@@ -307,7 +307,7 @@ def main():
             "randomized, hill-climber, and CARBS evaluation plus graphs",
             [
                 sys.executable,
-                str(ROOT / "flagbench" / "evaluate.py"),
+                str(ROOT / "benchmarks" / "flagbench" / "evaluate.py"),
                 "--luts",
                 str(output),
                 "--out",
@@ -323,7 +323,7 @@ def main():
                 "--min-denom-frac",
                 "0",
             ],
-            cwd=ROOT / "flagbench",
+            cwd=ROOT / "benchmarks" / "flagbench",
         )
 
     print("\nWorkflow complete.")

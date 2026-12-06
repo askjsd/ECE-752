@@ -14,7 +14,7 @@ CFLAGS  += $(OPT) -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter \
            -fno-tree-vectorize -fno-tree-loop-distribute-patterns -fno-unroll-loops \
            -fno-pie -fno-omit-frame-pointer
 LDFLAGS += -no-pie
-REPO    := $(abspath ..)
+REPO    := $(abspath ../..)
 M5_LIB  ?= $(REPO)/util/m5/build/x86/out/libm5.a
 
 SRC := main.c pfb_common.c k_pointer.c k_indirect.c k_stride.c k_stream.c k_mix.c

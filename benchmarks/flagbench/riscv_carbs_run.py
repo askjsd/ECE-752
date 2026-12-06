@@ -46,10 +46,10 @@ def main():
     os.makedirs(bins, exist_ok=True)
     os.makedirs(sims, exist_ok=True)
 
-    source = os.path.join(repo, "flagbench", "kernels", args.kernel + ".c")
+    source = os.path.join(repo, "benchmarks", "flagbench", "kernels", args.kernel + ".c")
     include = os.path.join(repo, "include")
     m5ops = os.path.join(repo, "util", "m5", "src", "abi", "riscv", "m5op.S")
-    config = os.path.join(repo, "flagbench", "se_riscv_ooo.py")
+    config = os.path.join(repo, "benchmarks", "flagbench", "se_riscv_ooo.py")
     gem5 = os.path.join(repo, "build", "RISCV", "gem5.opt")
     compiler = shutil.which("riscv64-linux-gnu-gcc")
     objcopy = shutil.which("riscv64-linux-gnu-objcopy")
