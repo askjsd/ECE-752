@@ -8,7 +8,7 @@ Stages, per run:
                  and build champsim_knobbed.exe (or champsim_knobbed) from champsim_config_knobbed.json
   3. tune        champsim/knob_carbs.py on every trace: CARBS, random search and hill
                  climbing over the prefetcher knobs (optionally an exhaustive sweep first)
-  4. tests       flagbench/test_tuners.py (the tuners themselves are unchanged)
+  4. tests       benchmarks/flagbench/test_tuners.py (the tuners themselves are unchanged)
   5. report      results table, plus a speedup bar chart if matplotlib is installed
 
 Unlike run_windows.py this does not compile benchmarks or trace them with PIN: it
@@ -23,7 +23,7 @@ Examples (PowerShell, from the repo root):
   python champsim\run_knob_tuning_windows.py --all --auto-hierarchy --trace-jobs 4 --jobs 6
   python champsim\run_knob_tuning_windows.py --trace C:\traces\program.trace --region-manifest C:\traces\program.regions.json
 
-For FlagBench region tests on Windows, use flagbench\run_region_tuning.ps1;
+For FlagBench region tests on Windows, use benchmarks\flagbench\run_region_tuning.ps1;
 it compiles a kernel, records the PIN runtime image base, creates a static PE
 function manifest, and invokes this runner.
 
@@ -507,7 +507,7 @@ def report(directory, no_plots):
     subprocess.run(
         [sys.executable, str(TUNER), "--summarize", str(directory)],
         check=True,
-        env=dict(os.environ, PYTHONPATH=str(ROOT)),
+        env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "benchmarks"), str(ROOT)])),
     )
     rows = load_results(directory)
     if rows and not no_plots:
@@ -619,7 +619,7 @@ def main():
     parser.add_argument(
         "--skip-tests",
         action="store_true",
-        help="skip flagbench/test_tuners.py",
+        help="skip benchmarks/flagbench/test_tuners.py",
     )
     parser.add_argument("--no-plots", action="store_true")
     parser.add_argument(
@@ -697,7 +697,7 @@ def main():
     )
     output.mkdir(parents=True, exist_ok=True)
     env = dict(
-        os.environ, PYTHONPATH=str(ROOT)
+        os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "benchmarks"), str(ROOT)])
     )  # knob_carbs.py imports flagbench.tuners from the repo root
     ncpu = os.cpu_count() or 4
     jobs = args.jobs or (
@@ -790,8 +790,8 @@ def main():
     if not args.skip_tests:
         run_stage(
             "tuner unit tests",
-            [sys.executable, ROOT / "flagbench" / "test_tuners.py"],
-            cwd=ROOT / "flagbench",
+            [sys.executable, ROOT / "benchmarks" / "flagbench" / "test_tuners.py"],
+            cwd=ROOT / "benchmarks" / "flagbench",
         )
 
     print("\n== report")

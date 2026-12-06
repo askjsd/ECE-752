@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include <stdint.h>
-#include "../../../../flagbench/kernels/dvfs_hint.h"
+#include "../../../../benchmarks/flagbench/kernels/dvfs_hint.h"
 #ifndef HINT
 #define HINT 1
 #endif

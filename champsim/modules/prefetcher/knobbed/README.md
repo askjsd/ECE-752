@@ -1,7 +1,7 @@
 # knobbed: a tunable baseline prefetcher for ChampSim
 
 A stride / next-line prefetcher whose behaviour is controlled by the knobs in
-[flagbench/prefetcher_knobs.md](../../../../flagbench/prefetcher_knobs.md). It
+[benchmarks/flagbench/prefetcher_knobs.md](../../../../benchmarks/flagbench/prefetcher_knobs.md). It
 lives here, outside the ChampSim source trees, and is loaded as an external
 ChampSim module. It compiles against both trees in this repo:
 `champsim/source-linux` and `champsim/source-windows`.
@@ -179,12 +179,12 @@ omitted. Kernels often keep their hot loops in helper functions (`k_mix2` does),
 which a main-only manifest cannot hint separately.
 These are machine-code regions, not source-level loop annotations.
 
-Run the [FlagBench region workflow](../../../../flagbench/run_region_tuning.ps1)
+Run the [FlagBench region workflow](../../../../benchmarks/flagbench/run_region_tuning.ps1)
 for the stencil test from the repository root in PowerShell:
 
 ```powershell
 $env:PIN_ROOT = "C:\path\to\your\pin-installation"
-.\flagbench\run_region_tuning.ps1 -Kernel k_stencil
+.\benchmarks\flagbench\run_region_tuning.ps1 -Kernel k_stencil
 ```
 
 The script writes the executable, trace, image map, manifest, and results under

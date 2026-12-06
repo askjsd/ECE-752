@@ -1,5 +1,5 @@
 // Knobbed prefetcher: a baseline ChampSim prefetcher whose behaviour is
-// controlled by the "hint control word" knobs in flagbench/prefetcher_knobs.md.
+// controlled by the "hint control word" knobs in benchmarks/flagbench/prefetcher_knobs.md.
 //
 //   Section 0 telemetry   -> struct telemetry (accuracy / coverage / timeliness
 //                            plus the early-and-hurtful signal)

@@ -28,7 +28,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "benchmarks"))  # for flagbench.tuners
 from dvfs_energy import metrics, parse_time_at_period  # noqa: E402
 from flagbench import tuners  # noqa: E402
 

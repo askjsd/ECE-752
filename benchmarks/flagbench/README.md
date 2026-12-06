@@ -43,7 +43,7 @@ fixed-seed inputs and prints a checksum after its region of interest.
 ## Commands
 ```bash
 # one-time: m5ops library for X86 (needed to link m5_work_begin/end)
-(cd ../util/m5 && scons build/x86/out/m5)
+(cd ../../util/m5 && scons build/x86/out/m5)
 
 ./run_sanity.sh k_stencil          # end-to-end check: N=4, one kernel, tiny budgets (~1 min)
 python3 build_and_hash.py -n 12    # 1. compile all 2^N configs x 6 kernels, hash .text, keep 1 binary/hash
