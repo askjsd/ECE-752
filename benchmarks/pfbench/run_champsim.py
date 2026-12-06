@@ -30,7 +30,7 @@ import argparse, csv, json, os, re, shlex, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+REPO = os.path.dirname(os.path.dirname(HERE))  # benchmarks/pfbench -> repo root
 TRACE_DR = os.path.join(REPO, "champsim", "dr_trace", "trace_dr.sh")
 sys.path.insert(0, HERE)
 from run_all import SUITE  # noqa: E402

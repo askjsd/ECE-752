@@ -116,14 +116,14 @@ export PY=~/pin-dl/venv/bin/python
 export LD_LIBRARY_PATH=~/pin-dl/libs/usr/lib/x86_64-linux-gnu
 
 # 1. Insert hints into one kernel's assembly (prints which loops it boosted)
-gcc -O2 -DNO_M5OPS -I include -S flagbench/kernels/k_mix.c -o k_mix.s
+gcc -O2 -DNO_M5OPS -I include -S benchmarks/flagbench/kernels/k_mix.c -o k_mix.s
 python3 champsim/dvfs/fp_boost_pass.py k_mix.s -o k_mix_h.s --report --fp-min 0.25 --hoist-fp-min 0.05
 
 # 2. One hand-chosen configuration: time, energy, EDP, ED2P vs baseline
-python3 champsim/dvfs/dvfs_eval.py flagbench/kernels/k_mix.c --level 1 --dwell-ns 0
+python3 champsim/dvfs/dvfs_eval.py benchmarks/flagbench/kernels/k_mix.c --level 1 --dwell-ns 0
 
 # 3. Tune all knobs with CARBS, random search and hill climbing
-python3 champsim/dvfs/dvfs_carbs.py flagbench/kernels/k_mix.c --out results/dvfs/k_mix.json --metric ed2p --budget 30 --seeds 2
+python3 champsim/dvfs/dvfs_carbs.py benchmarks/flagbench/kernels/k_mix.c --out results/dvfs/k_mix.json --metric ed2p --budget 30 --seeds 2
 ```
 
 Each new hinted binary needs a DynamoRIO trace, which takes minutes, so expect a tuning run to take hours.
@@ -140,7 +140,7 @@ is privileged (OS `cpufreq`, MSR writes or a hardware governor), so the result i
 - `fp_boost_pass.py`: assembly pass (flags: `--fp-min`, `--min-instrs`, `--mem-max`, `--hoist-fp-min`, `--level`).
 - `dvfs_eval.py`: build, trace and simulate one configuration; prints time, energy, EDP, ED²P.
 - `dvfs_energy.py`: the energy model.
-- `dvfs_carbs.py`: tuner wrapper around `flagbench/tuners.py`.
+- `dvfs_carbs.py`: tuner wrapper around `benchmarks/flagbench/tuners.py`.
 - `../dynamorio/dr_trace/to_champsim.py`: recognizes the hint `nopl` and writes the marker record.
-- `../../flagbench/kernels/dvfs_hint.h`: `DVFS_HINT(level)` macro for hand-placed hints.
+- `../../benchmarks/flagbench/kernels/dvfs_hint.h`: `DVFS_HINT(level)` macro for hand-placed hints.
 - `../dynamorio/dr_trace/examples/fp_dvfs_demo.c`: hand-hinted demo kernel.

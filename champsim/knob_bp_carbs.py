@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))  # repo root, for flagbench.tuners
+sys.path.insert(0, str(HERE.parent / "benchmarks"))  # for flagbench.tuners
 from flagbench import tuners  # noqa: E402
 
 N_BITS = 11

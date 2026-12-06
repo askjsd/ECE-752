@@ -3,7 +3,7 @@
 knobbed prefetcher's knobs instead of compiler flags.   (v3 knob space; earlier versions
 are kept as knob_carbs_v1.py and knob_carbs_v2.py because their results are still on disk.)
 
-The tuners in flagbench/tuners.py search a space of N on/off "flags" and only need an
+The tuners in benchmarks/flagbench/tuners.py search a space of N on/off "flags" and only need an
 object with .n, .o3, .evaluate(config_id), .bits(config_id) and .to_id(bits). Here a
 config id is a 13-bit pattern that is decoded into a KNOBBED_HINT string plus the
 KNOBBED_INSERT setting, and evaluate() runs champsim_knobbed on one trace and returns
@@ -67,7 +67,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))  # repo root, for flagbench.tuners
+sys.path.insert(0, str(HERE.parent / "benchmarks"))  # for flagbench.tuners
 from region_hints import (  # noqa: E402
     AdaptiveHoistProbability,
     load_manifest,

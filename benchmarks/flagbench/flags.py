@@ -8,7 +8,7 @@ import re
 import subprocess
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-GEM5_ROOT = os.path.dirname(ROOT)
+GEM5_ROOT = os.path.dirname(os.path.dirname(ROOT))  # benchmarks/flagbench -> repo root
 GEM5_BIN = os.path.join(GEM5_ROOT, "build", "X86", "gem5.opt")
 M5_INC = os.path.join(GEM5_ROOT, "include")
 M5_LIB = os.path.join(GEM5_ROOT, "util", "m5", "build", "x86", "out")

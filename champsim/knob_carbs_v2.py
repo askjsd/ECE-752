@@ -7,7 +7,7 @@ to CARBS, which learns each bit separately.
 Run the existing flagbench tuners (CARBS, random search, hill climbing) over the
 knobbed prefetcher's knobs instead of compiler flags.
 
-The tuners in flagbench/tuners.py search a space of N on/off "flags" and only need an
+The tuners in benchmarks/flagbench/tuners.py search a space of N on/off "flags" and only need an
 object with .n, .o3, .evaluate(config_id), .bits(config_id) and .to_id(bits). Here a
 config id is a 12-bit pattern that is decoded into a KNOBBED_HINT string plus the
 KNOBBED_INSERT setting, and evaluate() runs champsim_knobbed on one trace and returns
@@ -62,7 +62,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))  # repo root, for flagbench.tuners
+sys.path.insert(0, str(HERE.parent / "benchmarks"))  # for flagbench.tuners
 from flagbench import tuners  # noqa: E402
 
 N_BITS = 12

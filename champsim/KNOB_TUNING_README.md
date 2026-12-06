@@ -7,7 +7,7 @@ Everything here is for the **Linux** setup. If you haven't set up Linux yet, do
 
 - `champsim/modules/prefetcher/knobbed/` is a tunable L1D prefetcher (an external ChampSim module).
 - `champsim/knob_carbs.py` lets CARBS, random search, hill climbing and a staged tuner tune its knobs.
-- It runs on the small kernels in `flagbench/` and on 10 memory-bound SPEC CPU 2017 traces.
+- It runs on the small kernels in `benchmarks/flagbench/` and on 10 memory-bound SPEC CPU 2017 traces.
 
 Knobs (v3 space, 13 bits, 2,305 distinct configs): `source` (off / nextline / stride / markov; one bit
 per engine, highest wins, so each engine is one bit flip away),

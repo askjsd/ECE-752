@@ -159,7 +159,7 @@ if (-not (Test-Path $exe)) { throw "Build finished but $exe does not exist. The 
 
 # ---- 3. tune --------------------------------------------------------------------------
 New-Item -ItemType Directory -Force -Path $Output | Out-Null
-$env:PYTHONPATH = $repo   # knob_carbs.py imports flagbench.tuners from the repo root
+$env:PYTHONPATH = "$(Join-Path $repo "benchmarks");$repo"   # knob_carbs.py imports flagbench.tuners
 $resultFile = ""
 foreach ($tr in $traceList) {
     $k = $Kernel
