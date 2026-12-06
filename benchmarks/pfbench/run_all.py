@@ -23,17 +23,12 @@ SUITE = [
     # pointer chasing
     ("chase",               "chase", [], None),                    # sweep the HW prefetcher's degree in the simulator
     ("jump_hw",             "jump",  ["--swpf=0"], "noswpf"),      # same nodes, no SW prefetch
-    *[(f"jump_d8_k{k}",     "jump",  ["--dist=8", f"--k={k}"], None) for k in (1, 2, 4, 6)],   # step size k
-    *[(f"jump_d{d}_k1",     "jump",  [f"--dist={d}", "--k=1"], None) for d in (2, 4, 16, 32)], # distance
     # indirect
     ("gather_hw",           "gather", [], "noswpf"),
-    *[(f"gather_sw_d{d}",   "gather", [f"--dist={d}"], None) for d in (4, 16, 64, 256)],
-    *[(f"gather_sw_d64_loc{l}", "gather", ["--dist=64", f"--locality={l}"], None) for l in (0, 1, 2)],
-    ("gather_sw_d64_pfidx", "gather", ["--dist=64", "--pf-index=1"], None),
     ("scatter_hw",          "scatter", [], "noswpf"),
-    ("scatter_sw_d64",      "scatter", ["--dist=64"], None),
     ("gather2_hw",          "gather2", [], "noswpf"),
-    *[(f"gather2_sw_d{d}",  "gather2", [f"--dist={d}"], None) for d in (16, 64)],
+    # Software-prefetch variants (--dist/--k/--locality) are not in the suite: the project
+    # studies hardware prefetchers, and ChampSim does not model software prefetches.
     # stride pathologies
     ("stride_1line",        "stride", ["--stride-bytes=64"], None),             # control
     ("stride_4lines",       "stride", [], None),

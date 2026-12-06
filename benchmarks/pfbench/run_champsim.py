@@ -6,7 +6,7 @@ together would share L3 and memory bandwidth and measure each other. Tracing and
 simulation have no such problem: each job is an independent process with a
 deterministic result, so this script runs them concurrently.
 
-  ./run_champsim.py                         # trace all 56 configs, simulate with 2 hints
+  ./run_champsim.py                         # trace every config, simulate with 2 hints
   ./run_champsim.py --only chase,jump -j 16
   ./run_champsim.py --hint off=source=off --hint m8=source=markov,level=3,throttle=0
   ./run_champsim.py --trace-only            # just (re)build the traces
