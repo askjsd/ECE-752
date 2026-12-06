@@ -73,6 +73,12 @@ SUITE = [
     ("code_fit_16k",        "codewalk", ["--code-kib=16"], None),
     *[(f"code_{o}_256k",    "codewalk", [f"--order={o}", "--code-kib=256"], None) for o in ("seq", "jump", "mixed", "random")],
     *[(f"code_{o}_1m",      "codewalk", [f"--order={o}", "--code-kib=1024"], None) for o in ("seq", "jump")],
+    # long adversarial schedules for online learners (tens of millions of instructions)
+    *[(f"marathon_steady_{p}", "marathon", ["--scenario=steady", f"--phase={p}"], None)
+      for p in ("stream", "stridealt", "pollute", "bursts")],
+    *[(f"marathon_{s}",     "marathon", [f"--scenario={s}"], None)
+      for s in ("alias", "flicker", "drift", "storm", "regime", "seesaw", "pareto", "noise",
+                "bandwidth", "codedata", "mixed")],
 ]
 
 

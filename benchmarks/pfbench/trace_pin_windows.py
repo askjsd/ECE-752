@@ -52,6 +52,7 @@ SRC = [
     "k_multi.c",
     "k_code.c",
     "k_code_gen.c",  # made by gen_code.py (see build_pfbench)
+    "k_long.c",
 ]
 
 sys.path.insert(0, str(HERE))
