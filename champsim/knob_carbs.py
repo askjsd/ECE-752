@@ -72,7 +72,9 @@ from region_hints import (  # noqa: E402
     AdaptiveHoistProbability,
     load_manifest,
     nearest_selected_parent,
+    parents_first,
     region_file_text,
+    select_by_misses,
     select_regions,
 )
 
@@ -235,6 +237,11 @@ def fit_to_trace(warmup, sim, records):
     return w, max(1, records - w)
 
 
+_PC_STATS = re.compile(
+    r"^\[knobbed \S*_L1D\] pc (0x[0-9a-f]+) accesses=\d+ misses=(\d+)", re.M
+)
+
+
 class Simulator:
     """Runs champsim_knobbed on one trace with a given hint; caches results on disk.
 
@@ -251,6 +258,8 @@ class Simulator:
         )
         self.cache_path = Path(cache_path)
         self.cache = {}
+        # key -> {instruction pc: L1D demand misses}, for runs made with pc_stats
+        self.pc_misses = {}
         # What the cached cycles depend on. A cache is reused only if all of it matches:
         # config ids only mean something within one encoding, and cycles change with the
         # trace (re-made traces keep their name), the simulator and the instruction counts.
@@ -273,6 +282,10 @@ class Simulator:
                     for key, value in old.get("cache", {}).items()
                     if value is not None
                 }
+                self.pc_misses = {
+                    key: {int(pc): n for pc, n in value.items()}
+                    for key, value in old.get("pc_misses", {}).items()
+                }
             elif old.get("cache"):
                 print(
                     f"{self.cache_path.name}: trace, simulator, encoding or length changed; "
@@ -292,12 +305,18 @@ class Simulator:
         insert="mru",
         pc_regions_text=None,
         clear_data_regions=False,
+        pc_hints_text=None,
+        pc_stats=0,
     ):
-        """Return measured cycles for a hint or fixed PC-region map."""
+        """Return measured cycles for a hint or fixed PC-region map.
+
+        pc_hints_text is a KNOBBED_PC_HINTS file (one instruction per line). With
+        pc_stats=N the N instructions with the most L1D misses are also recorded in
+        self.pc_misses[key]."""
         with self.lock:
             if key in self.invalid:
                 return None
-            if key in self.cache:
+            if key in self.cache and not (pc_stats and key not in self.pc_misses):
                 cached = self.cache[key]
                 if cached is not None:
                     return cached
@@ -327,9 +346,21 @@ class Simulator:
             flush=True,
         )
         region_path = None
+        hints_path = None
         try:
             env = dict(os.environ, KNOBBED_HINT=hint, KNOBBED_INSERT=insert)
             env.pop("KNOBBED_PC_REGIONS", None)
+            env.pop("KNOBBED_PC_HINTS", None)
+            env.pop("KNOBBED_PC_STATS", None)
+            if pc_hints_text is not None:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", suffix=".hints", delete=False
+                ) as hints_file:
+                    hints_file.write(pc_hints_text)
+                    hints_path = hints_file.name
+                env["KNOBBED_PC_HINTS"] = hints_path
+            if pc_stats:
+                env["KNOBBED_PC_STATS"] = str(pc_stats)
             if pc_regions_text is not None or clear_data_regions:
                 env.pop("KNOBBED_REGIONS", None)
             if pc_regions_text is not None:
@@ -393,10 +424,17 @@ class Simulator:
                     message += f":\n{detail[-2000:]}"
                 raise RuntimeError(message)
             cycles = float(m.group(1))
+            misses = None
+            if pc_stats:
+                misses = {
+                    int(pc, 16): int(n) for pc, n in _PC_STATS.findall(out)
+                }
             with self.lock:
                 self.runs += 1
                 completed = self.runs
                 self.cache[key] = cycles
+                if misses is not None:
+                    self.pc_misses[key] = misses
             elapsed = time.perf_counter() - started_at
             print(
                 f"{Path(self.trace).name}: simulation {run_number} complete "
@@ -407,6 +445,8 @@ class Simulator:
         finally:
             if region_path is not None:
                 Path(region_path).unlink(missing_ok=True)
+            if hints_path is not None:
+                Path(hints_path).unlink(missing_ok=True)
             with self.lock:
                 del self.inflight[key]
             ev.set()
@@ -599,6 +639,44 @@ def simulate_region_map(sim, regions, hints, removed):
     )
 
 
+_REGION_STATS = re.compile(
+    r"^\[knobbed \S*_L1D\] region (\d+) \(pc\) \S+ accesses=(\d+) misses=(\d+)", re.M
+)
+
+
+def profile_region_misses(sim, regions):
+    """One untuned simulation with every region on the default hint; returns
+    {region id: L1D demand misses} (each region's own misses, see select_by_misses)."""
+    ordered = parents_first(regions, regions)
+    default_hint = decode(DEFAULT_ID)[0]
+    text = region_file_text(ordered, {r.id: default_hint for r in ordered})
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", suffix=".regions", delete=False
+    ) as region_file:
+        region_file.write(text)
+        region_path = region_file.name
+    try:
+        env = dict(os.environ, KNOBBED_HINT=default_hint, KNOBBED_INSERT="mru",
+                   KNOBBED_PC_REGIONS=region_path)
+        env.pop("KNOBBED_REGIONS", None)
+        result = subprocess.run(
+            [sim.binary, "--warmup-instructions", str(sim.warmup),
+             "--simulation-instructions", str(sim.sim), sim.trace],
+            env=env, capture_output=True, text=True,
+        )
+    finally:
+        Path(region_path).unlink(missing_ok=True)
+    if result.returncode:
+        raise RuntimeError(f"region profiling run failed (status {result.returncode}):\n"
+                           f"{(result.stderr or result.stdout)[-2000:]}")
+    found = {int(i): int(m) for i, _, m in _REGION_STATS.findall(result.stdout)}
+    if not found:
+        raise RuntimeError("the simulator printed no per-region miss counts; rebuild it "
+                           "with the current knobbed module (it prints misses=)")
+    # region 0 is the default; file line i is region i
+    return {r.id: found.get(i, 0) for i, r in enumerate(ordered, start=1)}
+
+
 def run_kernel_regions(args, sim, ref, records, out):
     try:
         _, all_regions = load_manifest(args.region_manifest)
@@ -607,22 +685,36 @@ def run_kernel_regions(args, sim, ref, records, out):
             f"Invalid region manifest {args.region_manifest}: {exc}"
         ) from exc
     max_regions = min(args.max_regions, (args.budget + 1) // 2)
-    selected = select_regions(all_regions, max_regions)
-    if not selected:
-        raise SystemExit(
-            "Region manifest contains no memory-accessing regions"
-        )
     if args.exhaustive:
         raise SystemExit(
             "--exhaustive cannot be combined with --region-manifest"
         )
+    eligible = [region for region in all_regions if region.memory_ops > 0]
+    profile_misses = None
+    if args.region_select == "misses":
+        # First pass: no tuning. Measure where the misses are, hint the k worst regions.
+        # Later passes only tune those hints and remove (merge) regions; none are added.
+        profile_misses = profile_region_misses(sim, eligible)
+        k = args.regions_k if args.regions_k else len(select_regions(all_regions, max_regions))
+        selected = select_by_misses(eligible, profile_misses, min(k, (args.budget + 1) // 2))
+        how = f"the {len(selected)} with the most L1D misses in an untuned profiling run (k={k})"
+    else:
+        selected = select_regions(all_regions, max_regions)
+        how = f"by static priority (sqrt budget, cap {args.max_regions})"
+    if not selected:
+        raise SystemExit(
+            "No region to tune: the manifest has no memory-accessing regions"
+            + (" with L1D misses" if profile_misses is not None else "")
+        )
 
     print(
-        f"{args.kernel}: frozen {len(selected)} of "
-        f"{sum(region.memory_ops > 0 for region in all_regions)} eligible code regions "
-        f"from compiler metadata (sqrt budget, cap {args.max_regions})",
+        f"{args.kernel}: frozen {len(selected)} of {len(eligible)} eligible code regions, {how}",
         flush=True,
     )
+    if profile_misses is not None:
+        for region in sorted(eligible, key=lambda r: -profile_misses[r.id]):
+            mark = "*" if region in selected else " "
+            print(f"   {mark} {profile_misses[region.id]:>9,} misses  {region.id}", flush=True)
     all_by_id = {region.id: region for region in all_regions}
     default_hint = decode(DEFAULT_ID)[0]
     tuner_fns = (
@@ -771,7 +863,14 @@ def run_kernel_regions(args, sim, ref, records, out):
                 "encoding": ENCODING + "-regions",
                 "region_manifest": str(Path(args.region_manifest).resolve()),
                 "region_tuning": {
-                    "count_formula": "min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))",
+                    "selection": args.region_select,
+                    "regions_k": args.regions_k,
+                    "profile_misses": profile_misses,
+                    "count_formula": (
+                        "top-k L1D misses (k from --regions-k; 0 means the sqrt rule)"
+                        if args.region_select == "misses"
+                        else "min(max_regions, eligible_regions, ceil(sqrt(eligible_regions)))"
+                    ),
                     "selected": [region.id for region in selected],
                     "static_priority": {
                         region.id: region.static_priority
@@ -1073,6 +1172,20 @@ def main():
         help="hard cap on initial static regions (default: 8)",
     )
     ap.add_argument(
+        "--region-select",
+        choices=("misses", "static"),
+        default="misses",
+        help="how regions are picked: misses = the k with the most L1D misses in one "
+        "untuned profiling run (default); static = compiler priority only, no trace",
+    )
+    ap.add_argument(
+        "--regions-k",
+        type=int,
+        default=3,
+        help="with --region-select misses: how many regions to hint "
+        "(default 3; 0 = the sqrt rule, capped by --max-regions)",
+    )
+    ap.add_argument(
         "--jobs",
         type=int,
         default=os.cpu_count() or 4,
@@ -1088,6 +1201,8 @@ def main():
         ap.error("--kernel, --trace and --out are required")
     if args.max_regions < 1:
         ap.error("--max-regions must be at least one")
+    if args.regions_k < 0:
+        ap.error("--regions-k must be at least zero")
     if args.budget < 1:
         ap.error("--budget must be at least one")
     run_kernel(args)

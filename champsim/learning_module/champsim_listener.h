@@ -2,6 +2,8 @@
 #define WARM_START_CHAMPSIM_LISTENER_H
 
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include <memory>
 #include <fmt/core.h>
@@ -38,13 +40,52 @@ class ChampSimListener
         }
 
         if (!explicit_region_) {
-            learner_ = std::make_unique<RuntimeLearner>();
+            learner_ = make_learner();
             explicit_region_ = true;
         }
         learner_->enter_region(region, hint, retired, cycles, *instruction_, *data_);
     }
 
   private:
+    // WARMSTART_MODE=single (default) | adaptive | multi; WARMSTART_SEED (multi).
+    static std::unique_ptr<RuntimeLearner> make_learner()
+    {
+        SearchMode mode = SearchMode::single;
+        const char* m = std::getenv("WARMSTART_MODE");
+        if (m && !std::strcmp(m, "adaptive")) {
+            mode = SearchMode::adaptive;
+        } else if (m && !std::strcmp(m, "multi")) {
+            mode = SearchMode::multi;
+        } else if (m && std::strcmp(m, "single")) {
+            fmt::print(stderr, "WarmStart: unknown WARMSTART_MODE={}, using single\n", m);
+        }
+        const char* seed = std::getenv("WARMSTART_SEED");
+        const auto s = seed ? static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 10)) : 1u;
+        auto num = [](const char* name, double fallback) {
+            const char* v = std::getenv(name);
+            return v ? std::strtod(v, nullptr) : fallback;
+        };
+        LearnerOptions o;
+        o.settle = static_cast<std::uint64_t>(num("WARMSTART_SETTLE", 0));
+        o.repeat = static_cast<unsigned>(num("WARMSTART_REPEAT", 1));
+        o.threshold = num("WARMSTART_THRESHOLD", 0);
+        o.patience = static_cast<unsigned>(num("WARMSTART_PATIENCE", 0));
+        o.never_accept = num("WARMSTART_NEVER_ACCEPT", 0) != 0;
+        o.abort_drop = num("WARMSTART_ABORT", 0);
+        o.abort_check = static_cast<std::uint64_t>(num("WARMSTART_ABORT_CHECK", 2000));
+        o.no_switch = num("WARMSTART_NO_SWITCH", 0) != 0;
+        o.noise_k = num("WARMSTART_NOISE", 0);
+        o.confirm = num("WARMSTART_CONFIRM", 0) != 0;
+        const char* order = std::getenv("WARMSTART_ORDER");
+        o.abba = order && !std::strcmp(order, "abba");
+        const auto window = static_cast<std::uint64_t>(num("WARMSTART_WINDOW", 10000));
+        fmt::print("WarmStart search mode: {} window={} settle={} repeat={} threshold={} patience={} never_accept={} abort={} no_switch={} order={} noise={} confirm={}\n",
+                   mode == SearchMode::single ? "single" : mode == SearchMode::adaptive ? "adaptive" : "multi",
+                   window, o.settle, o.repeat, o.threshold, o.patience, o.never_accept, o.abort_drop, o.no_switch,
+                   o.abba ? "abba" : "abab", o.noise_k, o.confirm);
+        return std::make_unique<RuntimeLearner>(window, mode, s, o);
+    }
+
     void begin_phase(bool warmup)
     {
         if (warmup) {
@@ -84,7 +125,7 @@ class ChampSimListener
         }
 
         if (!learner_) {
-            learner_ = std::make_unique<RuntimeLearner>();
+            learner_ = make_learner();
             const auto i = instruction_->get_knobs();
             const auto d = data_->get_knobs();
             RegionEntry initial;
@@ -98,10 +139,17 @@ class ChampSimListener
             learner_->reset_measurement(retired_, cycles, *instruction_, *data_);
         }
         learner_->observe(retired_, cycles, *instruction_, *data_,
-            [](RegionId region, RuntimeLearner::Decision decision) {
-                fmt::print("WarmStart region={} knob={} baseline_ipc={:.6f} trial_ipc={:.6f} accepted={}\n",
-                           region, decision.knob, decision.baseline_ipc, decision.trial_ipc,
-                           decision.accepted);
+            [this](RegionId region, RuntimeLearner::Decision decision) {
+                fmt::print("WarmStart region={} knob={} changed={:#04x} baseline_ipc={:.6f} trial_ipc={:.6f} accepted={}\n",
+                           region, decision.knob, decision.changed, decision.baseline_ipc,
+                           decision.trial_ipc, decision.accepted);
+                const auto* s = learner_->incumbent();
+                fmt::print("WarmStart settings EIP_ENABLED={} EIP_CONFIDENCE_THRESHOLD={} EIP_DESTINATION_CAP={} "
+                           "EDP_ENABLED={} EDP_MAX_REQUESTS_PER_TARGET={} EDP_L1_FILL_THRESHOLD_PERCENT={}{}\n",
+                           int(s->instruction.enabled), s->instruction.confidence_threshold,
+                           s->instruction.destination_cap, int(s->data.enabled),
+                           s->data.max_requests_per_target, s->data.l1_fill_threshold_percent,
+                           learner_->frozen() ? " (frozen)" : "");
             });
     }
 

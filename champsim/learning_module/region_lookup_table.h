@@ -28,12 +28,26 @@ struct DataPrefetcherSettings
     int l1_fill_threshold_percent = 50;
 };
 
+// Search state the learner keeps per region (see runtime_learner.h). Six knobs, in
+// order: instruction enabled, confidence, destination cap; data enabled, max
+// requests per target, L1 fill cutoff.
+struct SearchState
+{
+    // adaptive mode: the learned step and direction per knob
+    double step[6] = {1, 1, 1, 1, 2, 10};
+    int direction[6] = {1, 1, 1, 1, 1, 1};
+    // multi mode: a probability per option value of each knob (CARBS-style)
+    double prob[6][6] = {};
+    bool prob_ready = false;
+};
+
 struct RegionEntry
 {
     L1iSettings l1i;
     InstructionPrefetcherSettings instruction = {};
     DataPrefetcherSettings data = {};
     unsigned next_trial = 0;
+    SearchState search = {};
 };
 
 class RegionLookupTable
