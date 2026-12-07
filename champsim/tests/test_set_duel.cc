@@ -11,6 +11,10 @@
 
 struct Cfg {
     int v = 0;
+    static constexpr int knob_count = 1;
+    static const std::vector<int>& levels(int) { static const std::vector<int> L{0, 1, 2, 3}; return L; }
+    int get(int) const { return v; }
+    void set(int, int x) { v = x; }
     static Cfg from(const set_duel::KeyValues& kv) { return {set_duel::get_int(kv, "v", 0)}; }
     std::string str() const { return "v=" + std::to_string(v); }
     bool operator==(const Cfg& o) const { return v == o.v; }
@@ -150,6 +154,32 @@ int main()
         assert(d.for_set(0).v == 7);
         d.finish(); // the log shows redundant=4 (its 4 leader sets), score=0.0
 
+    }
+    // learn: start at v=0; every level up halves a set's misses, so the learner
+    // should climb 0 -> 1 -> 2 -> 3 and stay (trying 2 again and keeping 3)
+    clear_env();
+    setenv("DUEL_LEARN", "1", 1);
+    setenv("DUEL_EPOCH", "256", 1);
+    {
+        set_duel::Duel<Cfg> d;
+        d.init("L", sets, pool(4), Cfg{0});
+        assert(d.mode() == set_duel::Mode::learn);
+        assert(d.configs()[0].v == 0 && d.configs()[1].v == 1); // incumbent, first candidate
+        uint64_t x = 1;
+        for (int i = 0; i < 40000; ++i) {
+            const long s = static_cast<long>(i % sets);
+            const int v = d.for_set(s).v;
+            x = x * 6364136223846793005ULL + 1442695040888963407ULL;
+            const bool miss = (x >> 33) % 16 < static_cast<uint64_t>(8 >> v); // 50%, 25%, 12.5%, 6% misses
+            d.on_demand(s, static_cast<uint64_t>(i), !miss, false, 0);
+        }
+        assert(d.configs()[0].v == 3);
+        // followers (non-leader sets) run the incumbent
+        int followers3 = 0;
+        for (long s = 0; s < sets; ++s)
+            followers3 += d.for_set(s).v == 3;
+        assert(followers3 >= sets - 16);
+        d.finish();
     }
     std::remove((prefix + ".C").c_str());
     std::remove((prefix + ".D").c_str());

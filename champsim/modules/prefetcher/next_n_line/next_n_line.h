@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 #include <string_view>
 
 #include "../set_duel.h"
@@ -50,6 +51,11 @@ struct next_n_line : public champsim::modules::prefetcher
         int distance = 1;
         static duel_config from(const set_duel::KeyValues& kv);
         std::string str() const;
+        // learn mode: knob 0 = degree, 1 = distance, stepped through these levels
+        static constexpr int knob_count = 2;
+        static const std::vector<int>& levels(int knob);
+        int get(int knob) const { return knob == 0 ? degree : distance; }
+        void set(int knob, int v) { (knob == 0 ? degree : distance) = v; }
         bool
         operator==(const duel_config& o) const
         {

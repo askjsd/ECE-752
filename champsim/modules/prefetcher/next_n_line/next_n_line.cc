@@ -96,7 +96,7 @@ next_n_line::prefetcher_initialize()
                              {4, 4}, {8, 4}, {16, 4}, {4, 8}, {8, 8}}) {
         pool.push_back({deg, dist});
     }
-    duel.init(intern_->NAME, intern_->NUM_SET, pool);
+    duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{degree, distance});
 }
 
 next_n_line::duel_config
@@ -104,6 +104,14 @@ next_n_line::duel_config::from(const set_duel::KeyValues& kv)
 {
     return {std::clamp(set_duel::get_int(kv, "degree", 1), 0, MAX_DEGREE),
             std::clamp(set_duel::get_int(kv, "distance", 1), 1, MAX_DISTANCE)};
+}
+
+const std::vector<int>&
+next_n_line::duel_config::levels(int knob)
+{
+    static const std::vector<int> degree_levels{0, 1, 2, 4, 8, 16};
+    static const std::vector<int> distance_levels{1, 2, 4, 8};
+    return knob == 0 ? degree_levels : distance_levels;
 }
 
 std::string

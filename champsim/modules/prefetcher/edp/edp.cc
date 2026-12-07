@@ -874,6 +874,15 @@ edp::duel_config::from(const set_duel::KeyValues& kv)
     return c;
 }
 
+const std::vector<int>&
+edp::duel_config::levels(int knob)
+{
+    static const std::vector<int> enabled_levels{0, 1};
+    static const std::vector<int> request_levels{1, 2, 4, 8, 16};
+    static const std::vector<int> fill_levels{0, 25, 50, 75, 100};
+    return knob == 0 ? enabled_levels : knob == 1 ? request_levels : fill_levels;
+}
+
 std::string
 edp::duel_config::str() const
 {
@@ -911,7 +920,7 @@ edp::prefetcher_initialize()
             pool.push_back({knobs{true, cap, fill}});
         }
     }
-    duel.init(intern_->NAME, intern_->NUM_SET, pool);
+    duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
     // std::dec << std::endl;

@@ -16,6 +16,7 @@
 #include <optional>
 #include <set>
 #include <string_view>
+#include <vector>
 
 #include "../set_duel.h"
 #include "cacheStruct.hh"
@@ -44,6 +45,24 @@ class edp : public champsim::modules::prefetcher
         knobs k;
         static duel_config from(const set_duel::KeyValues& kv);
         std::string str() const;
+        // learn mode: knob 0 = enabled, 1 = max requests, 2 = L1 fill cutoff
+        static constexpr int knob_count = 3;
+        static const std::vector<int>& levels(int knob);
+        int
+        get(int knob) const
+        {
+            return knob == 0 ? k.enabled : knob == 1 ? k.max_requests_per_target : k.l1_fill_threshold_percent;
+        }
+        void
+        set(int knob, int v)
+        {
+            if (knob == 0)
+                k.enabled = v != 0;
+            else if (knob == 1)
+                k.max_requests_per_target = v;
+            else
+                k.l1_fill_threshold_percent = v;
+        }
         bool
         operator==(const duel_config& o) const
         {
