@@ -47,8 +47,8 @@ class edp : public champsim::modules::prefetcher
         std::string str() const;
         // learn mode: knob 0 = enabled, 1 = max requests, 2 = L1 fill cutoff
         static constexpr int knob_count = 3;
-        // on/off and the fill cutoff cost MSHRs and bandwidth for the whole cache, so
-        // they are learned by time trials, not set dueling
+        // on/off and the fill cutoff cost MSHRs and bandwidth for the whole cache,
+        // which a few leader sets cannot measure, so the learner leaves them alone
         static bool global(int knob) { return knob != 1; }
         static const std::vector<int>& levels(int knob);
         int

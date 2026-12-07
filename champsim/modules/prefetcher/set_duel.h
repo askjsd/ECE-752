@@ -62,15 +62,8 @@
 //           every decision. DUEL_CANDIDATES=k duels k one-knob candidates at once
 //           (each with DUEL_LEADERS sets). Knobs whose cost is shared by the whole
 //           cache (Config::global, e.g. the data prefetcher's on/off and fill
-//           cutoff) are not duelled by sets; they stay at the start unless
-//           DUEL_TIME_EVERY is set (experimental: in tests it kept choosing "off",
-//           because cycles per access is skewed by missed accesses that retry their
-//           tag check and count again): then every DUEL_TIME_EVERY decisions the
-//           whole cache runs incumbent and candidate in turn, A B B A, for
-//           DUEL_TIME_WINDOW demand accesses each, and the one with fewer cycles
-//           wins (a candidate window DUEL_TIME_ABORT slower after a quarter is cut
-//           short). After each switch DUEL_TIME_SETTLE accesses (default one
-//           window) are not measured, so the old setting's prefetches can drain. DUEL_KNOBS_L1D=1,2 (or DUEL_KNOBS for every cache)
+//           cutoff) are not learned: a few leader sets cannot measure that cost, so
+//           they stay at the start. DUEL_KNOBS_L1D=1,2 (or DUEL_KNOBS for every cache)
 //           limits learning to those knob indices; the others stay at the start.
 //           Config must also provide: static bool global(int knob); static constexpr int knob_count; static const
 //           std::vector<int>& levels(int knob); int get(int) const; void set(int, int).
@@ -86,7 +79,6 @@
 #include <cstdlib>
 #include <deque>
 #include <fstream>
-#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -240,8 +232,6 @@ class Duel
     int
     index_for_set(long set) const
     {
-        if (time_trial_)
-            return time_candidate_window() ? 1 : 0;
         const int owner = owner_[static_cast<std::size_t>(set)];
         return owner >= 0 ? owner : winner_;
     }
@@ -250,8 +240,6 @@ class Duel
     const Config&
     for_set(long set) const
     {
-        if (time_trial_) // the whole cache runs one setting during a time trial
-            return configs_[time_candidate_window() ? 1 : 0];
         const int owner = owner_[static_cast<std::size_t>(set)];
         return configs_[static_cast<std::size_t>(owner >= 0 ? owner : winner_)];
     }
@@ -320,10 +308,6 @@ class Duel
             tracked_.erase(it); // its order_ entry is skipped when it ages out
         }
         if (mode_ == Mode::learn) {
-            if (time_trial_) {
-                time_trial_access();
-                return;
-            }
             if (owner >= 0 && !hit)
                 ++epoch_misses_seen_;
             ++accesses_;
@@ -352,9 +336,8 @@ class Duel
         if (mode_ == Mode::off)
             return;
         if (mode_ == Mode::learn) {
-            fmt::print("[set_duel {}] learn: {} decisions, {} accepted, {} not confirmed, {} epochs without enough evidence, "
-                       "{} time trials ({} accepted); final {}\n",
-                       name_, decisions_, accepted_, reverted_, deferred_, time_trials_, time_accepted_, configs_[0].str());
+            fmt::print("[set_duel {}] learn: {} decisions, {} accepted, {} not confirmed, {} epochs without enough evidence; final {}\n",
+                       name_, decisions_, accepted_, reverted_, deferred_, configs_[0].str());
             return;
         }
         std::vector<std::size_t> order(configs_.size());
@@ -426,10 +409,6 @@ class Duel
         margin_ = env("DUEL_MARGIN", 0.02);
         verbose_ = env("DUEL_VERBOSE", 0) != 0;
         confirm_ = env("DUEL_CONFIRM", 1) != 0;
-        time_window_ = static_cast<uint64_t>(env("DUEL_TIME_WINDOW", 4096));
-        time_every_ = static_cast<int>(env("DUEL_TIME_EVERY", 0)); // 0: global knobs stay at the start
-        time_abort_ = env("DUEL_TIME_ABORT", 0.25);
-        time_settle_ = static_cast<uint64_t>(env("DUEL_TIME_SETTLE", static_cast<double>(time_window_)));
         const char* sc = std::getenv("DUEL_SCORE");
         score_blocks_ = sc && std::string(sc) == "blocks";
         bits_ = 0;
@@ -455,10 +434,10 @@ class Duel
         winner_ = 0;
         reassign();
         fmt::print("[set_duel {}] mode learn: start {}, {} candidate(s), {} leader sets each, score {}, epoch {} {}, "
-                   "min evidence {} misses, margin {}, global knobs by time trial every {} decisions ({} accesses per window)\n",
+                   "min evidence {} misses, margin {}; global knobs stay at the start\n",
                    name_, start.str(), candidates_, leaders_per_config_, score_blocks_ ? "blocks" : "misses",
                    epoch_misses_ ? epoch_misses_ : epoch_accesses_, epoch_misses_ ? "leader misses" : "accesses",
-                   min_evidence_, margin_, time_every_, time_window_);
+                   min_evidence_, margin_);
     }
 
     // Index of v in a knob's levels, or of the nearest level.
@@ -548,11 +527,8 @@ class Duel
             evidence += acc.misses;
         }
         reassign(); // new random leader sets for the next epoch either way
-        if (configs_.size() < 2) { // nothing set-local to try: maybe a time trial
-            if (time_every_ > 0 && ++since_time_ >= time_every_)
-                start_time_trial();
-            else
-                propose();
+        if (configs_.size() < 2) { // nothing set-local to try right now
+            propose();
             reassign();
             return;
         }
@@ -610,103 +586,6 @@ class Duel
                 for (const auto& m : moves_)
                     dir_[static_cast<std::size_t>(m.first)] = -m.second; // the other way next time
         }
-        if (time_every_ > 0 && ++since_time_ >= time_every_)
-            start_time_trial();
-        else
-            propose();
-        reassign();
-    }
-
-    // ---- time trials, for knobs whose cost is shared by the whole cache ----------
-    // The whole cache alternates incumbent (A) and candidate (B) in windows of
-    // time_window_ demand accesses, A B B A, and the candidate wins if its windows
-    // take fewer cycles. A candidate window already much slower is cut short.
-    void
-    start_time_trial()
-    {
-        since_time_ = 0;
-        configs_.resize(1);
-        Config c;
-        if (clock_) {
-            for (int i = 0; i < Config::knob_count; ++i) {
-                const int k = (time_knob_ + i) % Config::knob_count;
-                if (!Config::global(k) || !learnable_[static_cast<std::size_t>(k)])
-                    continue;
-                const int d = dir_[static_cast<std::size_t>(k)];
-                const int use = step(k, d, c) ? d : (step(k, -d, c) ? -d : 0);
-                if (use == 0)
-                    continue;
-                step(k, use, c);
-                time_knob_ = (k + 1) % Config::knob_count;
-                time_move_ = {k, use};
-                configs_ = {configs_[0], c};
-                time_trial_ = true;
-                owner_.assign(static_cast<std::size_t>(num_sets_), -1); // no leader sets during a time trial
-                epoch_.assign(2, Outcomes{});
-                time_window_idx_ = 0;
-                time_cycles_[0] = time_cycles_[1] = 0;
-                time_accesses_ = 0;
-                time_start_ = clock_();
-                return;
-            }
-        }
-        propose(); // no global knob to try
-    }
-
-    // Window w of a time trial runs the candidate? A B B A.
-    bool time_candidate_window() const { return time_window_idx_ == 1 || time_window_idx_ == 2; }
-
-    void
-    time_trial_access()
-    {
-        const uint64_t now = clock_();
-        if (time_settling_ > 0) { // just switched: let the old setting's prefetches drain
-            --time_settling_;
-            time_start_ = now;
-            return;
-        }
-        ++time_accesses_;
-        const bool cand = time_candidate_window();
-        if (cand && time_accesses_ == time_window_ / 4 && time_cycles_[0] > 0) {
-            const double a_rate = static_cast<double>(time_cycles_[0]) / static_cast<double>(time_window_);
-            const double b_rate = static_cast<double>(now - time_start_) / static_cast<double>(time_accesses_);
-            if (b_rate > a_rate * (1 + time_abort_)) {
-                end_time_trial(false, a_rate, b_rate);
-                return;
-            }
-        }
-        if (time_accesses_ < time_window_)
-            return;
-        time_cycles_[cand ? 1 : 0] += now - time_start_;
-        time_start_ = now;
-        time_accesses_ = 0;
-        if (++time_window_idx_ < 4) {
-            if (time_window_idx_ == 1 || time_window_idx_ == 3) // A->B or B->A: settle first
-                time_settling_ = time_settle_;
-            return;
-        }
-        const double a = static_cast<double>(time_cycles_[0]), b = static_cast<double>(time_cycles_[1]);
-        end_time_trial(b < a * (1 - margin_), a / (2.0 * static_cast<double>(time_window_)),
-                       b / (2.0 * static_cast<double>(time_window_)));
-    }
-
-    void
-    end_time_trial(bool wins, double a_rate, double b_rate)
-    {
-        time_trial_ = false;
-        ++time_trials_;
-        if (verbose_)
-            fmt::print("[set_duel {}] time trial: {} {:.2f} cycles/access vs {} {:.2f} -> {}\n", name_, configs_[0].str(), a_rate,
-                       configs_[1].str(), b_rate, wins ? "switch" : "keep");
-        if (wins) {
-            configs_[0] = configs_[1];
-            ++time_accepted_;
-            dir_[static_cast<std::size_t>(time_move_.first)] = time_move_.second;
-        } else {
-            dir_[static_cast<std::size_t>(time_move_.first)] = -time_move_.second;
-        }
-        tracked_.clear();
-        order_.clear();
         propose();
         reassign();
     }
@@ -800,19 +679,6 @@ class Duel
     std::pair<int, int> momentum_{-1, 0}, pending_move_{-1, 0};
     uint64_t decisions_ = 0, accepted_ = 0, deferred_ = 0, reverted_ = 0;
     bool confirm_ = true, confirming_ = false;
-    // time trials
-    std::function<uint64_t()> clock_;
-    bool time_trial_ = false;
-    int time_every_ = 0, since_time_ = 0, time_knob_ = 0, time_window_idx_ = 0;
-    std::pair<int, int> time_move_{-1, 0};
-    uint64_t time_window_ = 4096, time_accesses_ = 0, time_start_ = 0, time_cycles_[2] = {0, 0};
-    uint64_t time_trials_ = 0, time_accepted_ = 0;
-    double time_abort_ = 0.25;
-    uint64_t time_settle_ = 4096, time_settling_ = 0;
-
-  public:
-    // A cycle counter, for time trials (without one, global knobs are not learned).
-    void set_clock(std::function<uint64_t()> c) { clock_ = std::move(c); }
 };
 } // namespace set_duel
 

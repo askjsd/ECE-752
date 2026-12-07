@@ -78,9 +78,9 @@ The data prefetcher counts its requests per prediction separately for each duell
 setting, so a candidate's leader sets receive exactly the prefetches that setting would
 issue on its own. Its on/off switch and L1 fill cutoff cost MSHRs and bandwidth for the
 whole cache, which leader sets cannot measure, so they stay at their starting values.
-An experimental alternative, `DUEL_TIME_EVERY=n`, tries them by time trials (the whole
-cache alternating A B B A); in tests it kept choosing "off", because cycles per access
-is skewed by missed accesses that retry their tag check and count again.
+(Time trials, where the whole cache alternates the two settings, were tried for them
+and removed: they kept choosing "off", because cycles per access is skewed by missed
+accesses that retry their tag check and count again.)
 
 | option | default | meaning |
 |---|---|---|
@@ -91,7 +91,6 @@ is skewed by missed accesses that retry their tag check and count again.
 | `DUEL_MARGIN` | 0.02 | how much better a candidate must score |
 | `DUEL_CANDIDATES` | 1 | one-knob candidates duelled at once, `DUEL_LEADERS` sets each |
 | `DUEL_KNOBS_L1D`, `DUEL_KNOBS_L1I`, `DUEL_KNOBS` | all set-local | knob indices to learn; the rest stay at the start |
-| `DUEL_TIME_EVERY`, `DUEL_TIME_WINDOW`, `DUEL_TIME_SETTLE`, `DUEL_TIME_ABORT` | off | experimental time trials for global knobs |
 | `DUEL_VERBOSE` | 0 | print every decision |
 
 **Results.** 6 `marathon` scenarios (first 10 M instructions) and 4 `codewalk` traces,

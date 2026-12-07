@@ -944,9 +944,6 @@ edp::prefetcher_initialize()
             pool.push_back({knobs{true, cap, fill}});
         }
     }
-    duel.set_clock([this] {
-        return static_cast<uint64_t>(intern_->current_time.time_since_epoch() / intern_->clock_period);
-    });
     duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
