@@ -7,7 +7,7 @@ per-instruction hints, set dueling, the WarmStart learner), in one place.
 
 | folder | in git | what it is |
 |---|---|---|
-| [pfbench/](pfbench/README.md) | yes | prefetcher stress kernels and their suite (`run_all.py`): one access pattern per kernel, plus (on the branches that add them) the mixed-pattern `mixload`/`spmv`, the instruction-cache test `codewalk` and the long learner scenarios `marathon` |
+| [pfbench/](pfbench/README.md) | yes | prefetcher stress kernels and their suite (`run_all.py`): one access pattern per kernel, plus the mixed-pattern `mixload`/`spmv`, the instruction-cache test `codewalk` and the long learner scenarios `marathon` |
 | [flagbench/](flagbench/README.md) | yes | compiler-flag kernels and the CARBS / random / hill-climbing tuners (`flagbench/tuners.py`, imported by `champsim/knob_carbs.py` and others) |
 | `custom/` | yes | one-off kernels: `k_mix2s.c` (`k_mix2` scaled to ~12 M instructions) and `k_mixload.c` (stream + pointer chase in one loop) |
 | `tools/` | yes | `make_elf_manifest.py` (region manifest from an ELF and a trace) and `fakem5/gem5/m5ops.h` (ROI markers for tracing flagbench) |

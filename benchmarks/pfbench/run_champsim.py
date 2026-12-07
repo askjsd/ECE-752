@@ -18,7 +18,7 @@ Steps:
      --force-trace.
   2. Simulate (ChampSim). Every kernel uses the L1-only build except filllevel and
      stream_holes --gap-level=l2, which need the full hierarchy. The first --warmup-frac of the trace is warm-up (half
-     for chase and jump, whose first traversal is what a Markov prefetcher learns
+     for chase, jump, mixload and spmv, whose first traversal is what a Markov prefetcher learns
      from), and the rest is measured, so each trace is simulated exactly once.
      Each --hint NAME=HINT is one simulation per benchmark, with KNOBBED_HINT=HINT.
 
@@ -35,9 +35,10 @@ TRACE_DR = os.path.join(REPO, "champsim", "dr_trace", "trace_dr.sh")
 sys.path.insert(0, HERE)
 from run_all import SUITE  # noqa: E402
 
-# Fraction of each trace used as warm-up when it differs from --warmup-frac. chase and
-# jump run two full traversals in the ROI; the first is for a Markov prefetcher to learn.
-WARMUP_FRAC = {"chase": 0.5, "jump": 0.5}
+# Fraction of each trace used as warm-up when it differs from --warmup-frac. chase,
+# jump and mixload run two full traversals in the ROI, and spmv two products; the first
+# is for a Markov prefetcher to learn.
+WARMUP_FRAC = {"chase": 0.5, "jump": 0.5, "mixload": 0.5, "spmv": 0.5}
 FULL_HIERARCHY = {"filllevel"}
 
 

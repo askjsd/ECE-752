@@ -60,6 +60,20 @@ SUITE = [
     ("fill_random",         "filllevel", ["--order=random", "--one-shot=random"], None),
     ("fill_no_oneshot",     "filllevel", ["--ps=0"], None),
     ("fill_r1_only",        "filllevel", ["--p2=0", "--p3=0", "--ps=0"], None),
+    # loops whose loads want different prefetchers (per-instruction / region hints)
+    ("mixload",             "mixload", [], None),
+    ("mixload_e4",          "mixload", ["--stream-every=4"], None),
+    ("spmv",                "spmv", [], None),
+    # large code footprint: L1I misses (instruction prefetchers); 16 KiB fits in L1I
+    ("code_fit_16k",        "codewalk", ["--code-kib=16"], None),
+    *[(f"code_{o}_256k",    "codewalk", [f"--order={o}", "--code-kib=256"], None) for o in ("seq", "jump", "mixed", "random")],
+    *[(f"code_{o}_1m",      "codewalk", [f"--order={o}", "--code-kib=1024"], None) for o in ("seq", "jump")],
+    # long adversarial schedules for online learners (tens of millions of instructions)
+    *[(f"marathon_steady_{p}", "marathon", ["--scenario=steady", f"--phase={p}"], None)
+      for p in ("stream", "stridealt", "pollute", "bursts")],
+    *[(f"marathon_{s}",     "marathon", [f"--scenario={s}"], None)
+      for s in ("alias", "flicker", "drift", "storm", "regime", "seesaw", "pareto", "noise",
+                "bandwidth", "codedata", "mixed")],
 ]
 
 

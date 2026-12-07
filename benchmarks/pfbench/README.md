@@ -92,6 +92,10 @@ mostly by L2, not DRAM.
 | `pollute` | hot set in L1 plus single-use cold runs | `--hot-lines --cold-every --cold-run-lines` |
 | `late` | one load per line, minimal compute | `--work --step-bytes` |
 | `filllevel` | R1/R2/R3 regions plus a one-shot region on a tick schedule | `--r1/r2/r3-lines --p2 --p3 --ps --order --one-shot` |
+| `mixload` | pointer chase and a single-use sequential stream in **one loop**, one load PC each. The chase wants Markov, the stream wants stride or next-line, so one global setting must compromise. Two list walks in the ROI (the first trains Markov) | `--nodes --walks --stream-every` |
+| `codewalk` | **instruction-cache test**: calls `--code-kib` of distinct generated functions (`gen_code.py` writes about 1 MiB, ~270 B each, laid out in order) in `seq` (address order), `jump` (one fixed scattered order, repeated), `random` (new order each pass) or `mixed` (runs of `--run` consecutive functions in a fixed scattered order) order. Every other kernel's code fits in L1I and never misses | `--code-kib --order --calls --run` |
+| `marathon` | **long adversarial schedules for online learners** (tens of millions of instructions): pfbench/flagbench patterns strung together so a runtime learner can be judged; see below | `--scenario --phase --miter-x10 --period` |
+| `spmv` | CSR sparse matrix x vector, `sum += val[j] * x[col[j]]`: `val`/`col` are streams, `x[col[j]]` a random gather that repeats every product (`--reps`, default 2), so Markov can learn it while stride covers the streams | `--x-lines --rows --nnz-per-row --reps` |
 
 Common options: `--line --l1-lines --l2-lines --l3-lines --big-lines --seed
 --quiet --perf --pmu-raw`. Integers accept `0x`, `K`, `M` and `G`. A misspelled
@@ -113,12 +117,70 @@ Ideal steady state: R1 hits L1. R2 misses L1 and hits L2, or hits L1 if a
 timely prefetch puts it there without evicting R1. R3 hits L3. One-shot lines
 never cause an R1/R2/R3 miss.
 
+### Instruction-cache test (`codewalk`)
+
+The other kernels, flagbench and most SPEC windows run loops of a few hundred bytes
+to a few KB, which stay in the 32 KiB L1I, so instruction prefetchers have nothing to
+do. `codewalk` cycles through more code than fits. Its functions are generated at
+build time (`make` runs `gen_code.py` into `k_code_gen.c`, which is not checked in);
+each is straight-line multiply/add/xor-shift code with its own constants, so none
+can be folded or merged. It uses registers only, so the L1D is almost idle.
+
+Simulated with the full hierarchy (L1I 32 KiB, L2 256 KiB), L1I misses per 1,000
+instructions and speedup over the instruction prefetcher off. Next-N-line uses
+a config with `next_n_line` in L1I (`champsim_config_entangling.json` with
+`"prefetcher": "next_n_line"` for L1I), degree d and distance 1; Entangling uses
+`champsim_config_entangling.json`:
+
+| order, code | L1I MPKI | next-line d1 | d4 | d8 | Entangling default | Entangling confidence 3 |
+|---|---|---|---|---|---|---|
+| any, 16 KiB (fits) | 0 | 0.98 | 0.98 | 0.98 | 1.00 | 1.00 |
+| `seq`, 256 KiB | 120 | 1.03 | 1.07 | **1.21** | 1.06 | 1.06 |
+| `seq`, 1 MiB | 120 | 1.19 | 1.34 | **1.66** | 1.20 | 1.19 |
+| `jump`, 256 KiB | 97 | 1.00 | 1.05 | 1.06 | **1.16** (MPKI 1.1) | 1.10 |
+| `jump`, 1 MiB | 98 | 1.07 | 1.12 | 1.14 | **1.26** | 1.14 |
+| `mixed`, 1 MiB | 81 | 1.14 | 1.25 | **1.43** | 1.21 | 1.21 |
+| `random`, 1 MiB | 73 | 1.06 | 1.09 | 1.11 | 1.10 | 1.10 |
+
+Sequential code wants a deep next-line prefetcher; a repeated scattered order is what
+Entangling learns (it removes nearly all misses at 256 KiB); 1 MiB no longer fits in
+L2, so every miss costs more and prefetching gains more.
+
+### Long scenarios for online learners (`marathon`)
+
+A learner that tunes the prefetcher while the program runs (such as
+`champsim/learning_module`) needs runs much longer than its experiments: the other
+kernels measure a few hundred thousand instructions, which a learner spends entirely
+on trials. `marathon` runs 4 M loop iterations (about 20-60 M instructions) of these
+phases, each keeping its position across phases: `stream` (16 MiB), `stridealt`
+(+4/+8 lines), `chase` (8 MiB list), `gather`, `pollute` (L1 hot set plus single-use
+cold runs), `bursts`, `streams16`, `compute` (no memory), `code` (256 KiB of
+generated functions) and `mixed` (stream, chase and gather in one loop).
+
+Each `--scenario` targets one failure mode and has a known right answer:
+
+| scenario | schedule | what it tests | a good learner |
+|---|---|---|---|
+| `steady` | one `--phase` throughout | convergence | reaches the best fixed setting |
+| `alias` | stream and chase alternating every `--period` (2000) iterations, about one 10K-instruction window | A/B windows landing on different phases | does not accept changes that only reflect the phase |
+| `flicker` | stream and pollute every 200 iterations | changes much faster than a window | settles on the best compromise |
+| `drift` | stridealt replaces stream gradually over the run | a moving optimum | keeps following it |
+| `storm` | compute, with a 5000-iteration stream every 200000 | rare phases that decide run time | does not lose the storms to trials |
+| `regime` | 30% stream, then pollute | what was learned becomes wrong | notices and re-learns (one that stopped exploring cannot) |
+| `seesaw` | stridealt and stream in ~2 M-instruction phases | repeated long phase changes | re-adapts at each switch |
+| `pareto` | random phases, Pareto-distributed lengths | no period to latch onto | stays near the best fixed setting |
+| `noise` | compute only | false positives | changes nothing |
+| `bandwidth` | 16 interleaved streams | memory bandwidth saturation | avoids over-prefetching |
+| `codedata` | code walk and stream alternating | instruction vs data prefetching | adapts each prefetcher in its phase |
+| `mixed` | stream, chase and gather in one loop | conflicting loads under one setting | finds the compromise |
+
 ## Implementation notes
 
 - **Scalar, ordered accesses.** Pattern loads go through `volatile`, and the code
   is built with `-fno-tree-vectorize -fno-tree-loop-distribute-patterns
   -fno-unroll-loops`. Results go to a `volatile` sink.
-- **One load instruction per pattern.** The stride variants share one loop that
+- **One load instruction per pattern.** (`mixload` and `spmv` deliberately have
+  several, one per pattern.) The stride variants share one loop that
   selects the delta with `cmov`, and `bursts` has one load for bursts and jumps.
   This matters for PC-indexed prefetchers: unrolling would give each PC its own
   constant stride and hide the pattern. Check with `make disasm`.
@@ -173,9 +235,11 @@ software prefetch simulates as an instruction that fetches nothing.
 
 **Native: `run_all.py`, one run at a time on purpose.** Benchmarks running together
 would share L3, memory bandwidth and the memory controller, so their timings would
-measure each other. It runs 39 configurations (the kernel defaults plus sweeps of
+measure each other. It runs 64 configurations (the kernel defaults plus sweeps of
 burst length,
-`stream_holes --gap`, `late --work`, pollution-run length and fill-level ablations),
+`stream_holes --gap`, `late --work`, pollution-run length, fill-level ablations and
+the mixed-pattern `mixload`/`spmv`, code-footprint `codewalk` and long `marathon`
+scenarios),
 writes `results/results.csv` with one column per RESULT key, keeps every log in
 `results/logs/`, and supports `--only`, `--repeat`, `--cpu`, `--geometry host` and
 `--dry-run`. Options after `--` are passed to every run. The whole suite takes
@@ -184,7 +248,7 @@ about 0.15 s.
 **ChampSim: `run_champsim.py`, in parallel.** Tracing and simulation are
 deterministic and independent, so it runs `--trace-jobs` traces (default half the
 logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
-(default all CPUs). For the same 39 configurations it:
+(default all CPUs). For the same 64 configurations it:
 
 1. traces each ROI with DynamoRIO into `traces/` (cached: redone only when the
    command or the pfbench binary changes, or with `--force-trace`);
@@ -199,7 +263,7 @@ logical CPUs; each uses about 2 cores) and then `-j` simulations at a time
    accuracy, coverage and timeliness, one row per benchmark and hint.
 
 **Windows: `trace_pin_windows.py`** builds `pfbench.exe` with clang and traces
-the same 39 configurations with Intel PIN, `--jobs` at a time. Like the Linux
+the same 64 configurations with Intel PIN, `--jobs` at a time. Like the Linux
 traces, each covers exactly the ROI: PIN's tracer starts at `pfb_roi_begin` and
 stops at `pfb_roi_end` (`-start_symbol`/`-stop_symbol`; `pfbench.exe` exports both
 functions so PIN finds them without debug info). Old traces, and traces made from an
