@@ -59,9 +59,20 @@
 //           every N misses). A win is confirmed by swapping roles for one more
 //           decision (the old setting becomes the candidate) and undone if the old
 //           setting wins back (DUEL_CONFIRM=0 turns this off). DUEL_VERBOSE=1 prints
-//           every decision. DUEL_KNOBS_L1D=1,2 (or DUEL_KNOBS for every cache)
+//           every decision. DUEL_CANDIDATES=k duels k one-knob candidates at once
+//           (each with DUEL_LEADERS sets). Knobs whose cost is shared by the whole
+//           cache (Config::global, e.g. the data prefetcher's on/off and fill
+//           cutoff) are not duelled by sets; they stay at the start unless
+//           DUEL_TIME_EVERY is set (experimental: in tests it kept choosing "off",
+//           because cycles per access is skewed by missed accesses that retry their
+//           tag check and count again): then every DUEL_TIME_EVERY decisions the
+//           whole cache runs incumbent and candidate in turn, A B B A, for
+//           DUEL_TIME_WINDOW demand accesses each, and the one with fewer cycles
+//           wins (a candidate window DUEL_TIME_ABORT slower after a quarter is cut
+//           short). After each switch DUEL_TIME_SETTLE accesses (default one
+//           window) are not measured, so the old setting's prefetches can drain. DUEL_KNOBS_L1D=1,2 (or DUEL_KNOBS for every cache)
 //           limits learning to those knob indices; the others stay at the start.
-//           Config must also provide: static constexpr int knob_count; static const
+//           Config must also provide: static bool global(int knob); static constexpr int knob_count; static const
 //           std::vector<int>& levels(int knob); int get(int) const; void set(int, int).
 //
 // DUEL_EPOCH sets the epoch length in demand accesses to the cache (default 8192).
@@ -75,6 +86,7 @@
 #include <cstdlib>
 #include <deque>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -224,10 +236,22 @@ class Duel
     bool active() const { return mode_ != Mode::off; }
     Mode mode() const { return mode_; }
 
+    // Which config (index into configs()) governs prefetches into `set`.
+    int
+    index_for_set(long set) const
+    {
+        if (time_trial_)
+            return time_candidate_window() ? 1 : 0;
+        const int owner = owner_[static_cast<std::size_t>(set)];
+        return owner >= 0 ? owner : winner_;
+    }
+
     // The config that governs prefetches into `set`.
     const Config&
     for_set(long set) const
     {
+        if (time_trial_) // the whole cache runs one setting during a time trial
+            return configs_[time_candidate_window() ? 1 : 0];
         const int owner = owner_[static_cast<std::size_t>(set)];
         return configs_[static_cast<std::size_t>(owner >= 0 ? owner : winner_)];
     }
@@ -296,6 +320,10 @@ class Duel
             tracked_.erase(it); // its order_ entry is skipped when it ages out
         }
         if (mode_ == Mode::learn) {
+            if (time_trial_) {
+                time_trial_access();
+                return;
+            }
             if (owner >= 0 && !hit)
                 ++epoch_misses_seen_;
             ++accesses_;
@@ -324,8 +352,9 @@ class Duel
         if (mode_ == Mode::off)
             return;
         if (mode_ == Mode::learn) {
-            fmt::print("[set_duel {}] learn: {} decisions, {} accepted, {} not confirmed, {} epochs without enough evidence; final {}\n",
-                       name_, decisions_, accepted_, reverted_, deferred_, configs_[0].str());
+            fmt::print("[set_duel {}] learn: {} decisions, {} accepted, {} not confirmed, {} epochs without enough evidence, "
+                       "{} time trials ({} accepted); final {}\n",
+                       name_, decisions_, accepted_, reverted_, deferred_, time_trials_, time_accepted_, configs_[0].str());
             return;
         }
         std::vector<std::size_t> order(configs_.size());
@@ -385,9 +414,11 @@ class Duel
     init_learn(const Config& start)
     {
         auto env = [](const char* k, double d) { const char* v = std::getenv(k); return v ? std::strtod(v, nullptr) : d; };
+        candidates_ = std::max(1, static_cast<int>(env("DUEL_CANDIDATES", 1)));
         leaders_per_config_ = std::max(1L, static_cast<long>(env("DUEL_LEADERS", static_cast<double>(std::max(1L, num_sets_ / 8)))));
-        if (2 * leaders_per_config_ > num_sets_) {
-            fmt::print(stderr, "[set_duel] {}: DUEL_LEADERS too large for {} sets\n", name_, num_sets_);
+        if ((candidates_ + 1) * leaders_per_config_ > num_sets_) {
+            fmt::print(stderr, "[set_duel] {}: {} candidates x {} leader sets do not fit in {} sets\n", name_, candidates_,
+                       leaders_per_config_, num_sets_);
             std::exit(1);
         }
         epoch_misses_ = static_cast<uint64_t>(env("DUEL_EPOCH_MISSES", 0));
@@ -395,12 +426,15 @@ class Duel
         margin_ = env("DUEL_MARGIN", 0.02);
         verbose_ = env("DUEL_VERBOSE", 0) != 0;
         confirm_ = env("DUEL_CONFIRM", 1) != 0;
+        time_window_ = static_cast<uint64_t>(env("DUEL_TIME_WINDOW", 4096));
+        time_every_ = static_cast<int>(env("DUEL_TIME_EVERY", 0)); // 0: global knobs stay at the start
+        time_abort_ = env("DUEL_TIME_ABORT", 0.25);
+        time_settle_ = static_cast<uint64_t>(env("DUEL_TIME_SETTLE", static_cast<double>(time_window_)));
         const char* sc = std::getenv("DUEL_SCORE");
         score_blocks_ = sc && std::string(sc) == "blocks";
         bits_ = 0;
         while ((1L << bits_) < num_sets_)
             ++bits_;
-        configs_ = {start, start};
         dir_.assign(Config::knob_count, 1);
         learnable_.assign(Config::knob_count, true);
         // DUEL_KNOBS_<cache suffix>=0,1 or DUEL_KNOBS=... : only these knobs are learned
@@ -416,20 +450,15 @@ class Duel
                 if (!item.empty() && std::stoi(item) >= 0 && std::stoi(item) < Config::knob_count)
                     learnable_[static_cast<std::size_t>(std::stoi(item))] = true;
         }
-        knob_ = 0;
-        while (!learnable_[static_cast<std::size_t>(knob_)] && knob_ + 1 < Config::knob_count)
-            ++knob_;
+        configs_ = {start};
         propose();
-        epoch_.assign(2, Outcomes{});
-        total_.assign(2, Outcomes{});
-        score_.assign(2, 0.0);
-        winner_epochs_.assign(2, 0);
         winner_ = 0;
         reassign();
-        fmt::print("[set_duel {}] mode learn: start {}, {} leader sets each, score {}, epoch {} {}, min evidence {} misses, margin {}\n",
-                   name_, start.str(), leaders_per_config_, score_blocks_ ? "blocks" : "misses",
+        fmt::print("[set_duel {}] mode learn: start {}, {} candidate(s), {} leader sets each, score {}, epoch {} {}, "
+                   "min evidence {} misses, margin {}, global knobs by time trial every {} decisions ({} accesses per window)\n",
+                   name_, start.str(), candidates_, leaders_per_config_, score_blocks_ ? "blocks" : "misses",
                    epoch_misses_ ? epoch_misses_ : epoch_accesses_, epoch_misses_ ? "leader misses" : "accesses",
-                   min_evidence_, margin_);
+                   min_evidence_, margin_, time_every_, time_window_);
     }
 
     // Index of v in a knob's levels, or of the nearest level.
@@ -443,28 +472,61 @@ class Duel
         return best;
     }
 
-    // candidate = incumbent with knob_ moved one level in its direction (bouncing
-    // at the ends; knobs with a single level are skipped).
+    // The incumbent with `knob` moved one level in direction `d`, if that exists.
+    bool step(int knob, int d, Config& out) const
+    {
+        const auto& L = Config::levels(knob);
+        const int next = level_of(knob, configs_[0].get(knob)) + d;
+        if (next < 0 || next >= static_cast<int>(L.size()))
+            return false;
+        out = configs_[0];
+        out.set(knob, L[static_cast<std::size_t>(next)]);
+        return !(out == configs_[0]);
+    }
+
+    // Set-local candidates: one knob, one level each. The last winning move comes
+    // first (momentum), then the knobs in turn, each knob's preferred direction first.
     void
     propose()
     {
-        for (int tries = 0; tries < 2 * Config::knob_count; ++tries) {
-            const auto& L = Config::levels(knob_);
-            const int at = level_of(knob_, configs_[0].get(knob_));
-            int next = at + dir_[static_cast<std::size_t>(knob_)];
-            if (next < 0 || next >= static_cast<int>(L.size())) {
-                dir_[static_cast<std::size_t>(knob_)] = -dir_[static_cast<std::size_t>(knob_)];
-                next = at + dir_[static_cast<std::size_t>(knob_)];
-            }
-            if (learnable_[static_cast<std::size_t>(knob_)] && next >= 0 && next < static_cast<int>(L.size()) && L.size() > 1) {
-                configs_[1] = configs_[0];
-                configs_[1].set(knob_, L[static_cast<std::size_t>(next)]);
-                if (!(configs_[1] == configs_[0]))
+        configs_.resize(1);
+        moves_.clear();
+        auto add = [&](int k, int d) {
+            Config c;
+            if (static_cast<int>(moves_.size()) >= candidates_ || !learnable_[static_cast<std::size_t>(k)] ||
+                Config::global(k) || !step(k, d, c))
+                return;
+            for (const auto& m : moves_)
+                if (m.first == k && m.second == d)
                     return;
-            }
-            knob_ = (knob_ + 1) % Config::knob_count;
+            configs_.push_back(c);
+            moves_.emplace_back(k, d);
+        };
+        if (momentum_.first >= 0)
+            add(momentum_.first, momentum_.second);
+        for (int i = 0; i < Config::knob_count && static_cast<int>(moves_.size()) < candidates_; ++i) {
+            const int k = (knob_ + i) % Config::knob_count;
+            add(k, dir_[static_cast<std::size_t>(k)]);
+            add(k, -dir_[static_cast<std::size_t>(k)]);
         }
-        configs_[1] = configs_[0];
+        knob_ = (knob_ + 1) % Config::knob_count;
+        learn_acc_.assign(configs_.size(), Outcomes{});
+        epoch_.assign(configs_.size(), Outcomes{});
+        total_.assign(configs_.size(), Outcomes{});
+        score_.assign(configs_.size(), 0.0);
+        winner_epochs_.assign(configs_.size(), 0);
+    }
+
+    double learn_score(const Outcomes& o) const
+    {
+        return score_blocks_ ? o.score() : -static_cast<double>(o.misses);
+    }
+
+    bool beats(const Outcomes& cand, const Outcomes& inc) const
+    {
+        if (score_blocks_)
+            return cand.score() > inc.score() + margin_ * std::max(std::abs(inc.score()), 1.0);
+        return static_cast<double>(cand.misses) < static_cast<double>(inc.misses) * (1 - margin_);
     }
 
     void
@@ -472,64 +534,181 @@ class Duel
     {
         ++epoch_count_;
         epoch_misses_seen_ = 0;
-        for (int i = 0; i < 2; ++i) {
-            learn_acc_[i].misses += epoch_[static_cast<std::size_t>(i)].misses;
-            learn_acc_[i].accesses += epoch_[static_cast<std::size_t>(i)].accesses;
-            learn_acc_[i].timely += epoch_[static_cast<std::size_t>(i)].timely;
-            learn_acc_[i].late += epoch_[static_cast<std::size_t>(i)].late;
-            learn_acc_[i].useless += epoch_[static_cast<std::size_t>(i)].useless;
-            learn_acc_[i].issued += epoch_[static_cast<std::size_t>(i)].issued;
-            epoch_[static_cast<std::size_t>(i)] = Outcomes{};
+        uint64_t evidence = 0;
+        for (std::size_t i = 0; i < configs_.size(); ++i) {
+            auto& acc = learn_acc_[i];
+            const auto& e = epoch_[i];
+            acc.misses += e.misses;
+            acc.accesses += e.accesses;
+            acc.timely += e.timely;
+            acc.late += e.late;
+            acc.useless += e.useless;
+            acc.issued += e.issued;
+            epoch_[i] = Outcomes{};
+            evidence += acc.misses;
         }
         reassign(); // new random leader sets for the next epoch either way
-        const auto& inc = learn_acc_[0];
-        const auto& cand = learn_acc_[1];
-        if (inc.misses + cand.misses < min_evidence_) {
+        if (configs_.size() < 2) { // nothing set-local to try: maybe a time trial
+            if (time_every_ > 0 && ++since_time_ >= time_every_)
+                start_time_trial();
+            else
+                propose();
+            reassign();
+            return;
+        }
+        if (evidence < min_evidence_) {
             ++deferred_; // too little to judge: keep collecting
             return;
         }
-        bool wins;
-        if (score_blocks_) {
-            const double a = inc.score(), b = cand.score();
-            wins = b > a + margin_ * std::max(std::abs(a), 1.0);
-        } else {
-            wins = static_cast<double>(cand.misses) < static_cast<double>(inc.misses) * (1 - margin_);
-        }
+        std::size_t best = 1;
+        for (std::size_t i = 2; i < configs_.size(); ++i)
+            if (learn_score(learn_acc_[i]) > learn_score(learn_acc_[best]))
+                best = i;
+        bool wins = beats(learn_acc_[best], learn_acc_[0]);
         ++decisions_;
-        if (verbose_)
-            fmt::print("[set_duel {}] epoch {}: {} misses={} vs candidate {} misses={} score {:.1f} vs {:.1f} -> {}\n",
-                       name_, epoch_count_, configs_[0].str(), inc.misses, configs_[1].str(), cand.misses,
-                       inc.score(), cand.score(), wins ? "switch" : "keep");
-        learn_acc_[0] = learn_acc_[1] = Outcomes{};
+        if (verbose_) {
+            fmt::print("[set_duel {}] epoch {}: {} misses={}", name_, epoch_count_, configs_[0].str(), learn_acc_[0].misses);
+            for (std::size_t i = 1; i < configs_.size(); ++i)
+                fmt::print(" | {} misses={}", configs_[i].str(), learn_acc_[i].misses);
+            fmt::print(" -> {}\n", confirming_ ? (wins ? "old setting wins back" : "confirmed") : (wins ? "switch" : "keep"));
+        }
         tracked_.clear(); // outcomes of old prefetches would credit the wrong config
         order_.clear();
         if (confirm_ && !confirming_ && wins) {
             // Swap roles: the winner runs everywhere, the old setting gets the leader
             // sets. A minority of leader sets can look better just for being the
             // minority; if the old setting now wins back, it was that, not a real gain.
-            std::swap(configs_[0], configs_[1]);
+            pending_move_ = moves_[best - 1];
+            configs_ = {configs_[best], configs_[0]};
+            learn_acc_.assign(2, Outcomes{});
+            epoch_.assign(2, Outcomes{});
             confirming_ = true;
+            reassign();
             return;
         }
-        if (confirming_) {
+        const bool was_confirming = confirming_;
+        const std::pair<int, int> move = was_confirming ? pending_move_ : moves_[best - 1];
+        if (was_confirming) {
             confirming_ = false;
             if (wins) { // the old setting won back: not a real gain, undo
-                std::swap(configs_[0], configs_[1]);
+                configs_[0] = configs_[1];
                 ++reverted_;
-                if (verbose_)
-                    fmt::print("[set_duel {}] epoch {}: not confirmed, back to {}\n", name_, epoch_count_, configs_[0].str());
             }
-            wins = !wins; // confirmed = the move stands
+            wins = !wins;
         } else if (wins) {
-            configs_[0] = configs_[1];
+            configs_[0] = configs_[best];
         }
         if (wins) {
-            ++accepted_; // same knob, same direction next
+            ++accepted_;
+            momentum_ = move; // try the same knob, same direction again
+            dir_[static_cast<std::size_t>(move.first)] = move.second;
         } else {
-            dir_[static_cast<std::size_t>(knob_)] = -dir_[static_cast<std::size_t>(knob_)];
-            knob_ = (knob_ + 1) % Config::knob_count;
+            momentum_ = {-1, 0};
+            if (was_confirming)
+                dir_[static_cast<std::size_t>(move.first)] = -move.second;
+            else
+                for (const auto& m : moves_)
+                    dir_[static_cast<std::size_t>(m.first)] = -m.second; // the other way next time
         }
+        if (time_every_ > 0 && ++since_time_ >= time_every_)
+            start_time_trial();
+        else
+            propose();
+        reassign();
+    }
+
+    // ---- time trials, for knobs whose cost is shared by the whole cache ----------
+    // The whole cache alternates incumbent (A) and candidate (B) in windows of
+    // time_window_ demand accesses, A B B A, and the candidate wins if its windows
+    // take fewer cycles. A candidate window already much slower is cut short.
+    void
+    start_time_trial()
+    {
+        since_time_ = 0;
+        configs_.resize(1);
+        Config c;
+        if (clock_) {
+            for (int i = 0; i < Config::knob_count; ++i) {
+                const int k = (time_knob_ + i) % Config::knob_count;
+                if (!Config::global(k) || !learnable_[static_cast<std::size_t>(k)])
+                    continue;
+                const int d = dir_[static_cast<std::size_t>(k)];
+                const int use = step(k, d, c) ? d : (step(k, -d, c) ? -d : 0);
+                if (use == 0)
+                    continue;
+                step(k, use, c);
+                time_knob_ = (k + 1) % Config::knob_count;
+                time_move_ = {k, use};
+                configs_ = {configs_[0], c};
+                time_trial_ = true;
+                owner_.assign(static_cast<std::size_t>(num_sets_), -1); // no leader sets during a time trial
+                epoch_.assign(2, Outcomes{});
+                time_window_idx_ = 0;
+                time_cycles_[0] = time_cycles_[1] = 0;
+                time_accesses_ = 0;
+                time_start_ = clock_();
+                return;
+            }
+        }
+        propose(); // no global knob to try
+    }
+
+    // Window w of a time trial runs the candidate? A B B A.
+    bool time_candidate_window() const { return time_window_idx_ == 1 || time_window_idx_ == 2; }
+
+    void
+    time_trial_access()
+    {
+        const uint64_t now = clock_();
+        if (time_settling_ > 0) { // just switched: let the old setting's prefetches drain
+            --time_settling_;
+            time_start_ = now;
+            return;
+        }
+        ++time_accesses_;
+        const bool cand = time_candidate_window();
+        if (cand && time_accesses_ == time_window_ / 4 && time_cycles_[0] > 0) {
+            const double a_rate = static_cast<double>(time_cycles_[0]) / static_cast<double>(time_window_);
+            const double b_rate = static_cast<double>(now - time_start_) / static_cast<double>(time_accesses_);
+            if (b_rate > a_rate * (1 + time_abort_)) {
+                end_time_trial(false, a_rate, b_rate);
+                return;
+            }
+        }
+        if (time_accesses_ < time_window_)
+            return;
+        time_cycles_[cand ? 1 : 0] += now - time_start_;
+        time_start_ = now;
+        time_accesses_ = 0;
+        if (++time_window_idx_ < 4) {
+            if (time_window_idx_ == 1 || time_window_idx_ == 3) // A->B or B->A: settle first
+                time_settling_ = time_settle_;
+            return;
+        }
+        const double a = static_cast<double>(time_cycles_[0]), b = static_cast<double>(time_cycles_[1]);
+        end_time_trial(b < a * (1 - margin_), a / (2.0 * static_cast<double>(time_window_)),
+                       b / (2.0 * static_cast<double>(time_window_)));
+    }
+
+    void
+    end_time_trial(bool wins, double a_rate, double b_rate)
+    {
+        time_trial_ = false;
+        ++time_trials_;
+        if (verbose_)
+            fmt::print("[set_duel {}] time trial: {} {:.2f} cycles/access vs {} {:.2f} -> {}\n", name_, configs_[0].str(), a_rate,
+                       configs_[1].str(), b_rate, wins ? "switch" : "keep");
+        if (wins) {
+            configs_[0] = configs_[1];
+            ++time_accepted_;
+            dir_[static_cast<std::size_t>(time_move_.first)] = time_move_.second;
+        } else {
+            dir_[static_cast<std::size_t>(time_move_.first)] = -time_move_.second;
+        }
+        tracked_.clear();
+        order_.clear();
         propose();
+        reassign();
     }
 
     void
@@ -540,8 +719,9 @@ class Duel
             const uint64_t key = (epoch_count_ + 1) * 0xD1B54A32D192ED03ULL;
             for (long s = 0; s < num_sets_; ++s) {
                 const long p = perm(s, key);
-                if (p < 2 * leaders_per_config_)
-                    owner_[static_cast<std::size_t>(s)] = static_cast<int>(p % 2);
+                const long n = static_cast<long>(configs_.size());
+                if (n > 1 && p < n * leaders_per_config_)
+                    owner_[static_cast<std::size_t>(s)] = static_cast<int>(p % n);
             }
             return;
         }
@@ -611,13 +791,28 @@ class Duel
     // learn mode
     std::vector<int> dir_;
     std::vector<bool> learnable_;
-    int knob_ = 0;
+    int knob_ = 0, candidates_ = 1;
     uint64_t epoch_misses_ = 0, epoch_misses_seen_ = 0, min_evidence_ = 64;
     double margin_ = 0.02;
     bool verbose_ = false, score_blocks_ = false;
-    Outcomes learn_acc_[2];
+    std::vector<Outcomes> learn_acc_;
+    std::vector<std::pair<int, int>> moves_; // (knob, direction) of each candidate
+    std::pair<int, int> momentum_{-1, 0}, pending_move_{-1, 0};
     uint64_t decisions_ = 0, accepted_ = 0, deferred_ = 0, reverted_ = 0;
     bool confirm_ = true, confirming_ = false;
+    // time trials
+    std::function<uint64_t()> clock_;
+    bool time_trial_ = false;
+    int time_every_ = 0, since_time_ = 0, time_knob_ = 0, time_window_idx_ = 0;
+    std::pair<int, int> time_move_{-1, 0};
+    uint64_t time_window_ = 4096, time_accesses_ = 0, time_start_ = 0, time_cycles_[2] = {0, 0};
+    uint64_t time_trials_ = 0, time_accepted_ = 0;
+    double time_abort_ = 0.25;
+    uint64_t time_settle_ = 4096, time_settling_ = 0;
+
+  public:
+    // A cycle counter, for time trials (without one, global knobs are not learned).
+    void set_clock(std::function<uint64_t()> c) { clock_ = std::move(c); }
 };
 } // namespace set_duel
 

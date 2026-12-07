@@ -67,11 +67,20 @@ learns while the program runs. It starts from the prefetcher's own settings (the
 defaults, or their environment variables) as the incumbent and duels it against one
 candidate at a time: `DUEL_LEADERS` sets each (default 1/8 of the sets), re-drawn every
 epoch, while all other sets run the incumbent. A candidate changes one knob by one
-coarse level (next-N-line degree 0/1/2/4/8/16, distance 1/2/4/8; data prefetcher on/off,
-requests 1/2/4/8/16, fill 0/25/50/75/100). A knob keeps its direction while it wins and
+coarse level (next-N-line degree 0/1/2/4/8/16, distance 1/2/4/8; data prefetcher
+requests per prediction 1/2/4/8/16). A knob keeps its direction while it wins and
 reverses after a loss. A win is confirmed by swapping roles for one more decision and
-undone if the old setting wins back (`DUEL_CONFIRM=0` turns that off). It never stops,
-since a trial only costs its leader sets.
+undone if the old setting wins back, since a minority of leader sets can look better
+just for being the minority (`DUEL_CONFIRM=0` turns that off). It never stops: a trial
+only costs its leader sets.
+
+The data prefetcher counts its requests per prediction separately for each duelling
+setting, so a candidate's leader sets receive exactly the prefetches that setting would
+issue on its own. Its on/off switch and L1 fill cutoff cost MSHRs and bandwidth for the
+whole cache, which leader sets cannot measure, so they stay at their starting values.
+An experimental alternative, `DUEL_TIME_EVERY=n`, tries them by time trials (the whole
+cache alternating A B B A); in tests it kept choosing "off", because cycles per access
+is skewed by missed accesses that retry their tag check and count again.
 
 | option | default | meaning |
 |---|---|---|
@@ -80,16 +89,33 @@ since a trial only costs its leader sets.
 | `DUEL_EPOCH_MISSES` | off | end an epoch after this many leader-set misses instead |
 | `DUEL_MIN_EVIDENCE` | 64 | leader-set misses needed before deciding (quiet epochs are pooled) |
 | `DUEL_MARGIN` | 0.02 | how much better a candidate must score |
-| `DUEL_KNOBS_L1D`, `DUEL_KNOBS_L1I`, `DUEL_KNOBS` | all | knob indices to learn; the rest stay at the start |
+| `DUEL_CANDIDATES` | 1 | one-knob candidates duelled at once, `DUEL_LEADERS` sets each |
+| `DUEL_KNOBS_L1D`, `DUEL_KNOBS_L1I`, `DUEL_KNOBS` | all set-local | knob indices to learn; the rest stay at the start |
+| `DUEL_TIME_EVERY`, `DUEL_TIME_WINDOW`, `DUEL_TIME_SETTLE`, `DUEL_TIME_ABORT` | off | experimental time trials for global knobs |
 | `DUEL_VERBOSE` | 0 | print every decision |
 
-On 6 `marathon` scenarios (10 M instructions) and 4 `codewalk` traces, the best fixed
-setting averages +14.7% over the defaults. The learner reaches +10.7% with
-`DUEL_SCORE=blocks DUEL_EPOCH=2048` and +7.7% with misses every 8192 accesses. It
-captures 74-107% of the best setting for next-N-line on `codewalk`, 58-61% on
-`steady_stridealt` and `seesaw`, and adapts to phases on `pareto` (+5.5% where the best
-fixed setting gives +0.6%). It loses on `drift` (-7%) and `bandwidth` (-0.7%): see the
-limits below.
+**Results.** 6 `marathon` scenarios (first 10 M instructions) and 4 `codewalk` traces,
+speedup over the defaults, with the share of the best fixed setting's gain:
+
+| | best fixed | learner (defaults) |
+|---|---|---|
+| `steady_stridealt` | +43.6% | +39.8% (91%) |
+| `seesaw` | +29.5% | +30.0% (102%) |
+| `drift` | +2.2% | +1.5% |
+| `pareto` | +0.6% | +1.0% |
+| `bandwidth` | +3.5% | -0.4% |
+| `steady_bursts` | +3.0% | +1.4% |
+| `codewalk` seq / mixed / jump / random (next-N-line) | +39 / +25 / +6 / +5% | +42 / +25 / +6 / +4% |
+| geometric mean | +14.7% | **+13.8%**, worst -0.4% |
+
+What made the difference: confirming wins with swapped roles, counting the data
+prefetcher's requests per setting (learning only the request cap went from -7% to
++12% on average with it), and leaving the global knobs alone. More candidates at once
+did not help with 64 sets: 2 candidates gave +5.0%, 4 (6 leader sets each) +10.3%,
+against +12.1% for one, all with the per-block score. With one candidate, misses every
+8192 accesses (+13.8%) beat every 512 misses (+13.0%) and the per-block score every
+2048 accesses (+12.1%). The original WarmStart learner got -2.3% on the full
+`marathon` scenarios.
 
 ## Limits
 
@@ -101,8 +127,5 @@ limits below.
   (`l1_fill=0`) avoids no L1D miss, so the score never credits it, even when
   the L2 hits make it faster. Leader sets also share L2, LLC and DRAM bandwidth
   with the followers.
-- Data-prefetcher knobs are hard to duel. A few candidate sets can score better
-  just for being a minority (confirmation catches much of this), the data prefetcher
-  counts its requests per prediction across all sets (so candidate sets receive
-  prefetches their setting would not issue alone), and the fill cutoff's cost (MSHRs
-  and bandwidth) is shared by the whole cache rather than paid by the leader sets.
+- Knobs whose cost is shared by the whole cache (the data prefetcher's on/off and fill
+  cutoff) cannot be judged by a few leader sets; the learner leaves them at their start.

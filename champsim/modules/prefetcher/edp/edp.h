@@ -47,6 +47,9 @@ class edp : public champsim::modules::prefetcher
         std::string str() const;
         // learn mode: knob 0 = enabled, 1 = max requests, 2 = L1 fill cutoff
         static constexpr int knob_count = 3;
+        // on/off and the fill cutoff cost MSHRs and bandwidth for the whole cache, so
+        // they are learned by time trials, not set dueling
+        static bool global(int knob) { return knob != 1; }
         static const std::vector<int>& levels(int knob);
         int
         get(int knob) const
@@ -72,6 +75,9 @@ class edp : public champsim::modules::prefetcher
         }
     };
     bool duel_active() const { return duel.active(); }
+    // the duelling configs, and which one governs this byte address
+    const std::vector<duel_config>& duel_configs() const { return duel.configs(); }
+    int duel_index_for(uint64_t byte_addr) const;
     // The knobs that govern a request for this byte address.
     [[nodiscard]] const knobs& knobs_for(uint64_t byte_addr) const;
 

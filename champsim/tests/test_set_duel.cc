@@ -12,6 +12,7 @@
 struct Cfg {
     int v = 0;
     static constexpr int knob_count = 1;
+    static bool global(int) { return false; }
     static const std::vector<int>& levels(int) { static const std::vector<int> L{0, 1, 2, 3}; return L; }
     int get(int) const { return v; }
     void set(int, int x) { v = x; }

@@ -673,6 +673,7 @@ trigger_get_deltas_and_addr_from_entangling(
                   std::end(deltaEntry->deltas));
 
         uint64_t pfRequestIP = 0;
+        std::vector<uint64_t> per_config; // duel mode: requests counted per config
         int indexPfRequest = 0;
         for (const auto delta : deltaEntry->deltas) {
             uint64_t pfaddr = (baseAddr + delta.delta) << LOG2_BLOCK_SIZE;
@@ -688,11 +689,28 @@ trigger_get_deltas_and_addr_from_entangling(
             }
 
             if (cache->duel_active()) {
-                // The cap and on/off of the set this line lands in decide.
-                const auto& k = cache->knobs_for(pfaddr);
-                if (!k.enabled ||
-                    pfRequestIP >=
-                        static_cast<uint64_t>(k.max_requests_per_target)) {
+                // Count requests per config, as if each config ran alone: a request
+                // is the n-th of config c if c would have issued n-1 before it. The
+                // config of the set the line lands in decides, so a minority of sets
+                // gets exactly what its config would issue on its own.
+                const auto& cfgs = cache->duel_configs();
+                if (per_config.size() != cfgs.size()) {
+                    per_config.assign(cfgs.size(), 0);
+                }
+                const int mine = cache->duel_index_for(pfaddr);
+                bool take = false, any_left = false;
+                for (std::size_t c = 0; c < cfgs.size(); ++c) {
+                    const auto& k = cfgs[c].k;
+                    if (k.enabled && per_config[c] < static_cast<uint64_t>(k.max_requests_per_target)) {
+                        ++per_config[c];
+                        take |= static_cast<int>(c) == mine;
+                        any_left = true;
+                    }
+                }
+                if (!any_left) {
+                    break;
+                }
+                if (!take) {
                     continue;
                 }
             } else if (pfRequestIP >=
@@ -849,6 +867,12 @@ edp::set_knobs(knobs values)
                 std::clamp(values.l1_fill_threshold_percent, 0, 100)};
 }
 
+int
+edp::duel_index_for(uint64_t byte_addr) const
+{
+    return duel.index_for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}));
+}
+
 const edp::knobs&
 edp::knobs_for(uint64_t byte_addr) const
 {
@@ -920,6 +944,9 @@ edp::prefetcher_initialize()
             pool.push_back({knobs{true, cap, fill}});
         }
     }
+    duel.set_clock([this] {
+        return static_cast<uint64_t>(intern_->current_time.time_since_epoch() / intern_->clock_period);
+    });
     duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
