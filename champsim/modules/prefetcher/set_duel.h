@@ -275,7 +275,7 @@ class Duel
     // One demand access to `block` in `set`. useful_prefetch: the cache found the
     // line marked as prefetched and not yet used. Ends the epoch when due.
     void
-    on_demand(long set, uint64_t block, bool hit, bool useful_prefetch, uint64_t pc)
+    on_demand(long set, uint64_t block, bool hit, bool useful_prefetch, uint64_t pc, const long long* retired = nullptr)
     {
         if (mode_ == Mode::off)
             return;
@@ -313,7 +313,7 @@ class Duel
             ++accesses_;
             const bool due = epoch_misses_ ? epoch_misses_seen_ >= epoch_misses_ : accesses_ % epoch_accesses_ == 0;
             if (due)
-                end_learn_epoch();
+                end_learn_epoch(retired);
             return;
         }
         if (++accesses_ % epoch_accesses_ == 0)
@@ -509,7 +509,7 @@ class Duel
     }
 
     void
-    end_learn_epoch()
+    end_learn_epoch(const long long* retired)
     {
         ++epoch_count_;
         epoch_misses_seen_ = 0;
@@ -543,7 +543,10 @@ class Duel
         bool wins = beats(learn_acc_[best], learn_acc_[0]);
         ++decisions_;
         if (verbose_) {
-            fmt::print("[set_duel {}] epoch {}: {} misses={}", name_, epoch_count_, configs_[0].str(), learn_acc_[0].misses);
+            fmt::print("[set_duel {}] epoch {}", name_, epoch_count_);
+            if (retired != nullptr)
+                fmt::print(" retired={}", *retired);
+            fmt::print(": {} misses={}", configs_[0].str(), learn_acc_[0].misses);
             for (std::size_t i = 1; i < configs_.size(); ++i)
                 fmt::print(" | {} misses={}", configs_[i].str(), learn_acc_[i].misses);
             fmt::print(" -> {}\n", confirming_ ? (wins ? "old setting wins back" : "confirmed") : (wins ? "switch" : "keep"));

@@ -1039,7 +1039,7 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
         }
         if (type == access_type::LOAD || type == access_type::RFO) {
             duel.on_demand(set_duel::set_of(*intern_, addr), blockAddr,
-                           cache_hit, useful_prefetch, ip_);
+                           cache_hit, useful_prefetch, ip_, intern_->retired_instruction_counter);
         }
         trigger(this, ipTag, cycle, cpu, 16);
     } else if (settings.enabled) {

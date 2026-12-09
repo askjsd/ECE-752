@@ -146,6 +146,10 @@ public:
   std::deque<ooo_model_instr> input_queue;
 
   CacheBus L1I_bus, L1D_bus;
+  [[nodiscard]] bool uses_l1_channel(const champsim::channel* channel) const
+  {
+    return channel == L1I_bus.lower_level || channel == L1D_bus.lower_level;
+  }
   CACHE* l1i;
 
   void initialize() final;

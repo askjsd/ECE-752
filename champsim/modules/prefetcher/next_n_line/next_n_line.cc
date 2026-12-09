@@ -135,7 +135,7 @@ next_n_line::prefetcher_cache_operate(
         if (type == access_type::LOAD) {
             duel.on_demand(set_duel::set_of(*intern_, addr),
                            line.to<uint64_t>(), cache_hit, useful_prefetch,
-                           ip.to<uint64_t>());
+                           ip.to<uint64_t>(), intern_->retired_instruction_counter);
         }
         // Union of every config's candidates; each one is kept only if the
         // config of the set it lands in would request it.

@@ -184,6 +184,15 @@ phase_stats do_phase(const phase_info& phase, environment& env, std::vector<trac
 // simulation entry point
 std::vector<phase_stats> main(environment& env, std::vector<phase_info>& phases, std::vector<tracereader>& traces)
 {
+  for (O3_CPU& cpu : env.cpu_view()) {
+    for (CACHE& cache : env.cache_view()) {
+      if (std::any_of(cache.upper_levels.begin(), cache.upper_levels.end(),
+                      [&cpu](const auto* channel) { return cpu.uses_l1_channel(channel); })) {
+        cache.retired_instruction_counter = &cpu.num_retired;
+      }
+    }
+  }
+
   for (champsim::operable& op : env.operable_view()) {
     op.initialize();
   }
