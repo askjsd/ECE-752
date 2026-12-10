@@ -103,6 +103,7 @@ class edp : public champsim::modules::prefetcher
     static edp *find(std::string_view cache_name);
     [[nodiscard]] knobs get_knobs() const;
     void set_knobs(knobs values);
+    void enter_duel_region(uint64_t region, knobs hint);
 
     void prefetcher_initialize();
     // void prefetcher_branch_operate(champsim::address ip, uint8_t

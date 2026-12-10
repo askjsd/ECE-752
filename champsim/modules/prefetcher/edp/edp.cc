@@ -871,6 +871,16 @@ edp::set_knobs(knobs values)
                 std::clamp(values.l1_fill_threshold_percent, 0, 100)};
 }
 
+void
+edp::enter_duel_region(uint64_t region, knobs hint)
+{
+    hint.max_requests_per_target =
+        std::clamp(hint.max_requests_per_target, 1, 16);
+    hint.l1_fill_threshold_percent =
+        std::clamp(hint.l1_fill_threshold_percent, 0, 100);
+    duel.enter_region(region, duel_config{hint});
+}
+
 int
 edp::duel_index_for(uint64_t byte_addr) const
 {
