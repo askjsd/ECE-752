@@ -397,9 +397,9 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
           pending_region_accesses = 0;
           pending_region_idx = active_region_idx;
       } else {
-          if (observed_region == pending_region_idx)
+          if (observed_region == pending_region_idx) {
               ++pending_region_accesses;
-          else {
+          } else {
               pending_region_idx = observed_region;
               pending_region_accesses = 1;
           }
@@ -474,11 +474,12 @@ uint32_t knobbed::prefetcher_cache_operate(champsim::address addr, champsim::add
       if (have_last_miss && last_miss != blk) {
           // put() makes the link the newest, so the table is LRU by training
           // use and the oldest link is the one dropped when it is full.
-          if (const auto *e = markov.find(last_miss); e && e->next == blk)
+          if (const auto *e = markov.find(last_miss); e && e->next == blk) {
               markov.put(last_miss,
                          markov_entry{blk, std::min(e->conf + 1, 3)});
-          else
+          } else {
               markov.put(last_miss, markov_entry{blk, 0});
+          }
       }
       last_miss = blk;
       have_last_miss = true;
