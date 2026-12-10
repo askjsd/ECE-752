@@ -18,7 +18,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <numeric>
+#include <sstream>
 #include <vector>
 #include <fmt/chrono.h>
 #include <fmt/core.h>
@@ -26,8 +28,6 @@
 #include "environment.h"
 #include "event_listeners.h"
 #include "ooo_cpu.h"
-#include <cstdlib>
-#include <sstream>
 #include "operable.h"
 #include "phase_info.h"
 #include "tracereader.h"
@@ -119,8 +119,10 @@ phase_stats do_phase(const phase_info& phase, environment& env, std::vector<trac
     op.begin_phase();
   }
 
-  auto current_quantum = [&] { return std::accumulate(std::cbegin(operables), std::cend(operables), champsim::chrono::clock::duration::max(),
-                                            [](const auto acc, const operable& y) { return std::min(acc, y.clock_period); }); };
+  auto current_quantum = [&] {
+    return std::accumulate(std::cbegin(operables), std::cend(operables), champsim::chrono::clock::duration::max(),
+                           [](const auto acc, const operable& y) { return std::min(acc, y.clock_period); });
+  };
 
   bool livelock_trigger{false};
   uint64_t livelock_period{10000000};
@@ -239,8 +241,7 @@ std::vector<phase_stats> main(environment& env, std::vector<phase_info>& phases,
 {
   for (O3_CPU& cpu : env.cpu_view()) {
     for (CACHE& cache : env.cache_view()) {
-      if (std::any_of(cache.upper_levels.begin(), cache.upper_levels.end(),
-                      [&cpu](const auto* channel) { return cpu.uses_l1_channel(channel); })) {
+      if (std::any_of(cache.upper_levels.begin(), cache.upper_levels.end(), [&cpu](const auto* channel) { return cpu.uses_l1_channel(channel); })) {
         cache.retired_instruction_counter = &cpu.num_retired;
       }
     }

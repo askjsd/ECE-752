@@ -91,22 +91,36 @@ next_n_line::prefetcher_initialize()
     // Screening pool: off, the stock next line, and a spread of degrees and
     // distances (16 configs, so every set of a 64-set L1I is used).
     std::vector<duel_config> pool;
-    for (auto [deg, dist] : {std::pair{0, 1}, {1, 1}, {2, 1}, {4, 1}, {8, 1},
-                             {16, 1}, {1, 2}, {2, 2}, {4, 2}, {8, 2}, {2, 4},
-                             {4, 4}, {8, 4}, {16, 4}, {4, 8}, {8, 8}}) {
+    for (auto [deg, dist] : {std::pair{0, 1},
+                             {1, 1},
+                             {2, 1},
+                             {4, 1},
+                             {8, 1},
+                             {16, 1},
+                             {1, 2},
+                             {2, 2},
+                             {4, 2},
+                             {8, 2},
+                             {2, 4},
+                             {4, 4},
+                             {8, 4},
+                             {16, 4},
+                             {4, 8},
+                             {8, 8}}) {
         pool.push_back({deg, dist});
     }
-    duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{degree, distance});
+    duel.init(intern_->NAME, intern_->NUM_SET, pool,
+              duel_config{degree, distance});
 }
 
 next_n_line::duel_config
-next_n_line::duel_config::from(const set_duel::KeyValues& kv)
+next_n_line::duel_config::from(const set_duel::KeyValues &kv)
 {
     return {std::clamp(set_duel::get_int(kv, "degree", 1), 0, MAX_DEGREE),
             std::clamp(set_duel::get_int(kv, "distance", 1), 1, MAX_DISTANCE)};
 }
 
-const std::vector<int>&
+const std::vector<int> &
 next_n_line::duel_config::levels(int knob)
 {
     static const std::vector<int> degree_levels{0, 1, 2, 4, 8, 16};
@@ -121,9 +135,10 @@ next_n_line::duel_config::str() const
 }
 
 uint32_t
-next_n_line::prefetcher_cache_operate(
-    champsim::address addr, champsim::address ip, uint8_t cache_hit,
-    bool useful_prefetch, access_type type, uint32_t metadata_in)
+next_n_line::prefetcher_cache_operate(champsim::address addr,
+                                      champsim::address ip, uint8_t cache_hit,
+                                      bool useful_prefetch, access_type type,
+                                      uint32_t metadata_in)
 {
     champsim::block_number line{addr}; // byte address -> cache-line number
 
@@ -135,18 +150,19 @@ next_n_line::prefetcher_cache_operate(
         if (type == access_type::LOAD) {
             duel.on_demand(set_duel::set_of(*intern_, addr),
                            line.to<uint64_t>(), cache_hit, useful_prefetch,
-                           ip.to<uint64_t>(), intern_->retired_instruction_counter);
+                           ip.to<uint64_t>(),
+                           intern_->retired_instruction_counter);
         }
         // Union of every config's candidates; each one is kept only if the
         // config of the set it lands in would request it.
         int reach = 0;
-        for (const auto& c : duel.configs()) {
+        for (const auto &c : duel.configs()) {
             reach = std::max(reach, c.degree ? c.distance + c.degree - 1 : 0);
         }
         for (int j = 1; j <= reach; ++j) {
             champsim::address target{line + j};
             const long set = set_duel::set_of(*intern_, target);
-            const auto& c = duel.for_set(set);
+            const auto &c = duel.for_set(set);
             if (j < c.distance || j >= c.distance + c.degree) {
                 continue;
             }

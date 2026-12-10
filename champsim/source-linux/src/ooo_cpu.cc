@@ -19,15 +19,14 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <numeric>
+#include <sstream>
 #include <fmt/chrono.h>
 #include <fmt/core.h>
 #include <fmt/ranges.h>
 
 #include "cache.h"
-#include <cmath>
-#include <cstdlib>
-#include <sstream>
 #include "champsim.h"
 #include "deadlock.h"
 #include "event_listeners.h"
@@ -865,7 +864,9 @@ void O3_CPU::set_clock_period(champsim::chrono::picoseconds new_period)
   fetch_resume_time = std::max(fetch_resume_time, current_time) + dvfs_penalty; // PLL relock / voltage ramp
   dvfs_stall_until = fetch_resume_time;
   // Each latency is an exact multiple of the old period, so the ratio rescale is exact.
-  auto rescale = [&](champsim::chrono::clock::duration& d) { d = (d / old_period) * new_period; };
+  auto rescale = [&](champsim::chrono::clock::duration& d) {
+    d = (d / old_period) * new_period;
+  };
   rescale(BRANCH_MISPREDICT_PENALTY);
   rescale(DISPATCH_LATENCY);
   rescale(DECODE_LATENCY);

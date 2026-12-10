@@ -25,14 +25,13 @@
 #include <array>
 #include <bitset>
 #include <deque>
-#include <map>
-#include <optional>
-#include <string>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <queue>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -146,10 +145,7 @@ public:
   std::deque<ooo_model_instr> input_queue;
 
   CacheBus L1I_bus, L1D_bus;
-  [[nodiscard]] bool uses_l1_channel(const champsim::channel* channel) const
-  {
-    return channel == L1I_bus.lower_level || channel == L1D_bus.lower_level;
-  }
+  [[nodiscard]] bool uses_l1_channel(const champsim::channel* channel) const { return channel == L1I_bus.lower_level || channel == L1D_bus.lower_level; }
   CACHE* l1i;
 
   void initialize() final;
@@ -197,10 +193,10 @@ public:
   champsim::chrono::picoseconds base_period{};
   std::vector<champsim::chrono::picoseconds> dvfs_periods{}; // index = hint level; [0] = base
   champsim::chrono::picoseconds dvfs_penalty{};              // fetch stall per transition
-  champsim::chrono::clock::time_point dvfs_stall_until{}; // intentional stall; exempt from deadlock detection
-  champsim::chrono::picoseconds dvfs_min_dwell{}; // governor: ignore requests sooner than this after a change
+  champsim::chrono::clock::time_point dvfs_stall_until{};    // intentional stall; exempt from deadlock detection
+  champsim::chrono::picoseconds dvfs_min_dwell{};            // governor: ignore requests sooner than this after a change
   long long dvfs_transitions = 0;
-  std::map<long long, long long> time_at_period_ps{};        // period_ps -> ps spent there (measured window)
+  std::map<long long, long long> time_at_period_ps{}; // period_ps -> ps spent there (measured window)
   champsim::chrono::clock::time_point last_period_change{};
   void init_dvfs();
   void account_period_time();

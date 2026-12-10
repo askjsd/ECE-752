@@ -39,47 +39,65 @@ class edp : public champsim::modules::prefetcher
 
     // Set dueling (see ../set_duel.h): with DUEL_SCREEN_OUT or DUEL_CONFIGS
     // set, each candidate request is kept, capped and given its fill cutoff by
-    // the knobs of the set its target line maps to; set_knobs() is then unused.
+    // the knobs of the set its target line maps to; set_knobs() is then
+    // unused.
     struct duel_config
     {
         knobs k;
-        static duel_config from(const set_duel::KeyValues& kv);
+        static duel_config from(const set_duel::KeyValues &kv);
         std::string str() const;
         // learn mode: knob 0 = enabled, 1 = max requests, 2 = L1 fill cutoff
         static constexpr int knob_count = 3;
-        // on/off and the fill cutoff cost MSHRs and bandwidth for the whole cache,
-        // which a few leader sets cannot measure, so the learner leaves them alone
-        static bool global(int knob) { return knob != 1; }
-        static const std::vector<int>& levels(int knob);
+        // on/off and the fill cutoff cost MSHRs and bandwidth for the whole
+        // cache, which a few leader sets cannot measure, so the learner leaves
+        // them alone
+        static bool
+        global(int knob)
+        {
+            return knob != 1;
+        }
+        static const std::vector<int> &levels(int knob);
         int
         get(int knob) const
         {
-            return knob == 0 ? k.enabled : knob == 1 ? k.max_requests_per_target : k.l1_fill_threshold_percent;
+            return knob == 0   ? k.enabled
+                   : knob == 1 ? k.max_requests_per_target
+                               : k.l1_fill_threshold_percent;
         }
         void
         set(int knob, int v)
         {
-            if (knob == 0)
+            if (knob == 0) {
                 k.enabled = v != 0;
-            else if (knob == 1)
+            } else if (knob == 1) {
                 k.max_requests_per_target = v;
-            else
+            } else {
                 k.l1_fill_threshold_percent = v;
+            }
         }
         bool
-        operator==(const duel_config& o) const
+        operator==(const duel_config &o) const
         {
             return k.enabled == o.k.enabled &&
                    k.max_requests_per_target == o.k.max_requests_per_target &&
-                   k.l1_fill_threshold_percent == o.k.l1_fill_threshold_percent;
+                   k.l1_fill_threshold_percent ==
+                       o.k.l1_fill_threshold_percent;
         }
     };
-    bool duel_active() const { return duel.active(); }
+    bool
+    duel_active() const
+    {
+        return duel.active();
+    }
     // the duelling configs, and which one governs this byte address
-    const std::vector<duel_config>& duel_configs() const { return duel.configs(); }
+    const std::vector<duel_config> &
+    duel_configs() const
+    {
+        return duel.configs();
+    }
     int duel_index_for(uint64_t byte_addr) const;
     // The knobs that govern a request for this byte address.
-    [[nodiscard]] const knobs& knobs_for(uint64_t byte_addr) const;
+    [[nodiscard]] const knobs &knobs_for(uint64_t byte_addr) const;
 
     // The default single-core configuration uses cpu0_L1D.
     static edp *find(std::string_view cache_name);

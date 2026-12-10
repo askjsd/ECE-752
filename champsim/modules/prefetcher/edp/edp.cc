@@ -640,7 +640,7 @@ trigger_get_deltas_and_addr_from_entangling(
     uint64_t triggerIP,
     std::array<std::array<DeltaEntry::DeltaInnerEntry, numDeltas>,
                entanglingSize> &pfRequest_Matrix,
-    uint32_t cpu, int max_requests_per_target, const edp* cache)
+    uint32_t cpu, int max_requests_per_target, const edp *cache)
 {
     // Avoid duplicate address
     std::set<uint64_t> savedPF;
@@ -673,7 +673,8 @@ trigger_get_deltas_and_addr_from_entangling(
                   std::end(deltaEntry->deltas));
 
         uint64_t pfRequestIP = 0;
-        std::vector<uint64_t> per_config; // duel mode: requests counted per config
+        std::vector<uint64_t>
+            per_config; // duel mode: requests counted per config
         int indexPfRequest = 0;
         for (const auto delta : deltaEntry->deltas) {
             uint64_t pfaddr = (baseAddr + delta.delta) << LOG2_BLOCK_SIZE;
@@ -689,19 +690,22 @@ trigger_get_deltas_and_addr_from_entangling(
             }
 
             if (cache->duel_active()) {
-                // Count requests per config, as if each config ran alone: a request
-                // is the n-th of config c if c would have issued n-1 before it. The
-                // config of the set the line lands in decides, so a minority of sets
-                // gets exactly what its config would issue on its own.
-                const auto& cfgs = cache->duel_configs();
+                // Count requests per config, as if each config ran alone: a
+                // request is the n-th of config c if c would have issued n-1
+                // before it. The config of the set the line lands in decides,
+                // so a minority of sets gets exactly what its config would
+                // issue on its own.
+                const auto &cfgs = cache->duel_configs();
                 if (per_config.size() != cfgs.size()) {
                     per_config.assign(cfgs.size(), 0);
                 }
                 const int mine = cache->duel_index_for(pfaddr);
                 bool take = false, any_left = false;
                 for (std::size_t c = 0; c < cfgs.size(); ++c) {
-                    const auto& k = cfgs[c].k;
-                    if (k.enabled && per_config[c] < static_cast<uint64_t>(k.max_requests_per_target)) {
+                    const auto &k = cfgs[c].k;
+                    if (k.enabled &&
+                        per_config[c] <
+                            static_cast<uint64_t>(k.max_requests_per_target)) {
                         ++per_config[c];
                         take |= static_cast<int>(c) == mine;
                         any_left = true;
@@ -870,20 +874,23 @@ edp::set_knobs(knobs values)
 int
 edp::duel_index_for(uint64_t byte_addr) const
 {
-    return duel.index_for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}));
+    return duel.index_for_set(
+        set_duel::set_of(*intern_, champsim::address{byte_addr}));
 }
 
-const edp::knobs&
+const edp::knobs &
 edp::knobs_for(uint64_t byte_addr) const
 {
     if (!duel.active()) {
         return settings;
     }
-    return duel.for_set(set_duel::set_of(*intern_, champsim::address{byte_addr})).k;
+    return duel
+        .for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}))
+        .k;
 }
 
 edp::duel_config
-edp::duel_config::from(const set_duel::KeyValues& kv)
+edp::duel_config::from(const set_duel::KeyValues &kv)
 {
     duel_config c;
     c.k.enabled = set_duel::get_int(kv, "enabled", 1) != 0;
@@ -898,13 +905,15 @@ edp::duel_config::from(const set_duel::KeyValues& kv)
     return c;
 }
 
-const std::vector<int>&
+const std::vector<int> &
 edp::duel_config::levels(int knob)
 {
     static const std::vector<int> enabled_levels{0, 1};
     static const std::vector<int> request_levels{1, 2, 4, 8, 16};
     static const std::vector<int> fill_levels{0, 25, 50, 75, 100};
-    return knob == 0 ? enabled_levels : knob == 1 ? request_levels : fill_levels;
+    return knob == 0   ? enabled_levels
+           : knob == 1 ? request_levels
+                       : fill_levels;
 }
 
 std::string
@@ -1039,7 +1048,8 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
         }
         if (type == access_type::LOAD || type == access_type::RFO) {
             duel.on_demand(set_duel::set_of(*intern_, addr), blockAddr,
-                           cache_hit, useful_prefetch, ip_, intern_->retired_instruction_counter);
+                           cache_hit, useful_prefetch, ip_,
+                           intern_->retired_instruction_counter);
         }
         trigger(this, ipTag, cycle, cpu, 16);
     } else if (settings.enabled) {
@@ -1194,7 +1204,8 @@ edp::prefetcher_cycle_operate()
         intern_->current_time.time_since_epoch() / intern_->clock_period;
     const auto cpu = intern_->cpu;
     const double mshr_percent = intern_->get_mshr_occupancy_ratio() * 100;
-    bool l1_queue = true; // the first queue below goes to L1D, the second to L2
+    bool l1_queue =
+        true; // the first queue below goes to L1D, the second to L2
 
     int insert = rq_occupancy;
     if ((occupancy + rq_occupancy) < (int)intern_->MAX_TAG) {
