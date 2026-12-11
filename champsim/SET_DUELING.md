@@ -77,10 +77,15 @@ only costs its leader sets.
 The data prefetcher counts its requests per prediction separately for each duelling
 setting, so a candidate's leader sets receive exactly the prefetches that setting would
 issue on its own. Its on/off switch and L1 fill cutoff cost MSHRs and bandwidth for the
-whole cache, which leader sets cannot measure, so they stay at their starting values.
-(Time trials, where the whole cache alternates the two settings, were tried for them
-and removed: they kept choosing "off", because cycles per access is skewed by missed
-accesses that retry their tag check and count again.)
+whole cache. EDP keeps its on/off setting fixed. With EDP learning enabled, the
+cap duel alternates with whole-cache fill trials by default. After a completed cap
+trial (or a 200,000-instruction cap turn with insufficient evidence), all sets
+use the last confirmed cap. The fill learner compares two 50,000-retired-instruction
+windows and accepts the candidate if it reduces simulated time per instruction
+by more than 2%. The next cap turn starts with fresh counters.
+
+Set `EDP_LEARN_CAP_AND_FILL=0` with `DUEL_LEARN=L1D` for cap-only tuning.
+Use `EDP_LEARN_FILL=1 DUEL_LEARN=0` for fill-only tuning.
 
 | option | default | meaning |
 |---|---|---|
@@ -93,7 +98,7 @@ accesses that retry their tag check and count again.)
 | `DUEL_KNOBS_L1D`, `DUEL_KNOBS_L1I`, `DUEL_KNOBS` | all set-local | knob indices to learn; the rest stay at the start |
 | `DUEL_VERBOSE` | 0 | print every decision |
 
-**Results.** 6 `marathon` scenarios (first 10 M instructions) and 4 `codewalk` traces,
+**Set-dueling results before adding fill trials.** 6 `marathon` scenarios (first 10 M instructions) and 4 `codewalk` traces,
 speedup over the defaults, with the share of the best fixed setting's gain:
 
 | | best fixed | learner (defaults) |
