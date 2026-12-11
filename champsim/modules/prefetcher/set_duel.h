@@ -281,38 +281,59 @@ template <typename Config> class Duel
     }
 
     // Called on region entry after the compiler hint has been decoded.
-    void
+    bool
     enter_region(uint64_t region, const Config &hint)
     {
         if (mode_ != Mode::learn ||
             (active_region_ && *active_region_ == region)) {
-            return;
+            return false;
         }
         if (active_region_) {
             // During confirmation config 0 is provisional, and config 1
             // still holds the last confirmed setting.
-            region_configs_.at(*active_region_) =
-                configs_[confirming_ ? 1 : 0];
+            region_configs_.at(*active_region_) = confirmed_config();
         }
         const auto [entry, inserted] =
             region_configs_.try_emplace(region, hint);
         active_region_ = region;
-        configs_ = {entry->second};
+        std::fill(dir_.begin(), dir_.end(), 1);
+        knob_ = 0;
+        momentum_ = {-1, 0};
+        restart_learning(entry->second);
+        if (verbose_) {
+            fmt::print("[set_duel {}] region {} {} {}\n", name_, region,
+                       inserted ? "hint" : "restore", entry->second.str());
+        }
+        return true;
+    }
+
+    const Config &
+    confirmed_config() const
+    {
+        return configs_[confirming_ ? 1 : 0];
+    }
+
+    uint64_t
+    completed_trials() const
+    {
+        return decisions_ - static_cast<uint64_t>(confirming_);
+    }
+
+    void
+    restart_learning(Config start)
+    {
+        if (confirming_) {
+            --decisions_;
+        }
+        configs_ = {start};
         confirming_ = false;
         accesses_ = 0;
         epoch_misses_seen_ = 0;
         tracked_.clear();
         order_.clear();
-        std::fill(dir_.begin(), dir_.end(), 1);
-        knob_ = 0;
-        momentum_ = {-1, 0};
         pending_move_ = {-1, 0};
         propose();
         reassign();
-        if (verbose_) {
-            fmt::print("[set_duel {}] region {} {} {}\n", name_, region,
-                       inserted ? "hint" : "restore", entry->second.str());
-        }
     }
 
     // Which config (index into configs()) governs prefetches into `set`.

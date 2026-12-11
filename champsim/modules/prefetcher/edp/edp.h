@@ -87,7 +87,7 @@ class edp : public champsim::modules::prefetcher
     bool
     duel_active() const
     {
-        return duel.active();
+        return duel.active() && !fill_turn;
     }
     // the duelling configs, and which one governs this byte address
     const std::vector<duel_config> &
@@ -120,8 +120,13 @@ class edp : public champsim::modules::prefetcher
     void prefetcher_final_stats();
 
   private:
-    void tune_fill_threshold();
+    bool tune_fill_threshold();
+    void tune_cap_and_fill();
     bool learn_fill = false;
+    bool learn_cap_and_fill = false;
+    bool fill_turn = false;
+    long long cap_window_start = -1;
+    uint64_t cap_trials_at_start = 0;
     long long fill_window_start = -1;
     champsim::chrono::clock::time_point fill_window_time{};
     champsim::chrono::picoseconds fill_baseline_time{};
