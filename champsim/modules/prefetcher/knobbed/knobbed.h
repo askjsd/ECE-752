@@ -169,6 +169,8 @@ struct region {
   uint64_t start = 0; // byte addresses, [start, end)
   uint64_t end = UINT64_MAX;
   bool code_pc = false; // match the instruction PC rather than the data address
+  bool insn = false;  // a single-instruction hint (KNOBBED_PC_HINTS): applied
+                      // per access, no switch delay
   hint configured;    // the starting hint
   hint active;        // configured + whatever the throttle has changed
   telemetry epoch, total;
@@ -251,6 +253,20 @@ struct knobbed : public champsim::modules::prefetcher {
   uint64_t region_switches = 0;
   bool has_pc_regions = false;
   static constexpr uint32_t REGION_SWITCH_ACCESSES = 4;
+  // Instruction hints: PC -> region index. Looked up first on every access and
+  // used directly, without the region switch delay (loads of one loop
+  // interleave, so a per-instruction hint would never see 4 accesses in a
+  // row).
+  std::unordered_map<uint64_t, std::size_t> insn_hint_idx;
+  // Per-instruction demand accesses and misses (KNOBBED_PC_STATS=N prints the
+  // N instructions with the most misses at the end).
+  struct pc_stat
+  {
+      uint64_t accesses = 0;
+      uint64_t misses = 0;
+  };
+  std::unordered_map<uint64_t, pc_stat> pc_stats;
+  std::size_t pc_stats_top = 0;
   knobbed_pf::throttle_params tp;          // throttle thresholds (same for every region)
   std::deque<candidate> pending;           // queued prefetches, issued one per cycle
   knobbed_pf::fifo_map<markov_entry> markov{MARKOV_MAX}; // miss block -> following miss block (LRU: refreshed on every training update)

@@ -128,8 +128,7 @@ can be folded or merged. It uses registers only, so the L1D is almost idle.
 
 Simulated with the full hierarchy (L1I 32 KiB, L2 256 KiB), L1I misses per 1,000
 instructions and speedup over the instruction prefetcher off. Next-N-line uses
-a config with `next_n_line` in L1I (`champsim_config_entangling.json` with
-`"prefetcher": "next_n_line"` for L1I), degree d and distance 1; Entangling uses
+`champsim_config_duel.json` with degree d and distance 1; Entangling uses
 `champsim_config_entangling.json`:
 
 | order, code | L1I MPKI | next-line d1 | d4 | d8 | Entangling default | Entangling confidence 3 |

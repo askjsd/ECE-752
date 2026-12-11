@@ -640,7 +640,7 @@ trigger_get_deltas_and_addr_from_entangling(
     uint64_t triggerIP,
     std::array<std::array<DeltaEntry::DeltaInnerEntry, numDeltas>,
                entanglingSize> &pfRequest_Matrix,
-    uint32_t cpu, int max_requests_per_target)
+    uint32_t cpu, int max_requests_per_target, const edp *cache)
 {
     // Avoid duplicate address
     std::set<uint64_t> savedPF;
@@ -673,6 +673,8 @@ trigger_get_deltas_and_addr_from_entangling(
                   std::end(deltaEntry->deltas));
 
         uint64_t pfRequestIP = 0;
+        std::vector<uint64_t>
+            per_config; // duel mode: requests counted per config
         int indexPfRequest = 0;
         for (const auto delta : deltaEntry->deltas) {
             uint64_t pfaddr = (baseAddr + delta.delta) << LOG2_BLOCK_SIZE;
@@ -687,8 +689,36 @@ trigger_get_deltas_and_addr_from_entangling(
                 continue;
             }
 
-            if (pfRequestIP >=
-                static_cast<uint64_t>(max_requests_per_target)) {
+            if (cache->duel_active()) {
+                // Count requests per config, as if each config ran alone: a
+                // request is the n-th of config c if c would have issued n-1
+                // before it. The config of the set the line lands in decides,
+                // so a minority of sets gets exactly what its config would
+                // issue on its own.
+                const auto &cfgs = cache->duel_configs();
+                if (per_config.size() != cfgs.size()) {
+                    per_config.assign(cfgs.size(), 0);
+                }
+                const int mine = cache->duel_index_for(pfaddr);
+                bool take = false, any_left = false;
+                for (std::size_t c = 0; c < cfgs.size(); ++c) {
+                    const auto &k = cfgs[c].k;
+                    if (k.enabled &&
+                        per_config[c] <
+                            static_cast<uint64_t>(k.max_requests_per_target)) {
+                        ++per_config[c];
+                        take |= static_cast<int>(c) == mine;
+                        any_left = true;
+                    }
+                }
+                if (!any_left) {
+                    break;
+                }
+                if (!take) {
+                    continue;
+                }
+            } else if (pfRequestIP >=
+                       static_cast<uint64_t>(max_requests_per_target)) {
                 break;
             }
 
@@ -758,7 +788,7 @@ trigger(edp *cache, uint64_t ipTag, uint64_t current_cycle, int32_t cpu,
         std::array<std::array<DeltaEntry::DeltaInnerEntry, numDeltas>,
                    entanglingSize>();
     int indexPfIp = trigger_get_deltas_and_addr_from_entangling(
-        ipTag, pfRequest_Matrix, cpu, max_requests_per_target);
+        ipTag, pfRequest_Matrix, cpu, max_requests_per_target, cache);
 
     // We interleave prefetch request, so firt all prefeetch that goes to L1D
     // are prefetched, then all that goes to L2
@@ -841,6 +871,59 @@ edp::set_knobs(knobs values)
                 std::clamp(values.l1_fill_threshold_percent, 0, 100)};
 }
 
+int
+edp::duel_index_for(uint64_t byte_addr) const
+{
+    return duel.index_for_set(
+        set_duel::set_of(*intern_, champsim::address{byte_addr}));
+}
+
+const edp::knobs &
+edp::knobs_for(uint64_t byte_addr) const
+{
+    if (!duel.active()) {
+        return settings;
+    }
+    return duel
+        .for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}))
+        .k;
+}
+
+edp::duel_config
+edp::duel_config::from(const set_duel::KeyValues &kv)
+{
+    duel_config c;
+    c.k.enabled = set_duel::get_int(kv, "enabled", 1) != 0;
+    c.k.max_requests_per_target =
+        std::clamp(set_duel::get_int(kv, "max_requests", 16), 1, 16);
+    c.k.l1_fill_threshold_percent =
+        std::clamp(set_duel::get_int(kv, "l1_fill", 50), 0, 100);
+    if (!c.k.enabled) { // the other knobs mean nothing when off
+        c.k.max_requests_per_target = 16;
+        c.k.l1_fill_threshold_percent = 50;
+    }
+    return c;
+}
+
+const std::vector<int> &
+edp::duel_config::levels(int knob)
+{
+    static const std::vector<int> enabled_levels{0, 1};
+    static const std::vector<int> request_levels{1, 2, 4, 8, 16};
+    static const std::vector<int> fill_levels{0, 25, 50, 75, 100};
+    return knob == 0   ? enabled_levels
+           : knob == 1 ? request_levels
+                       : fill_levels;
+}
+
+std::string
+edp::duel_config::str() const
+{
+    return "enabled=" + std::to_string(k.enabled) +
+           " max_requests=" + std::to_string(k.max_requests_per_target) +
+           " l1_fill=" + std::to_string(k.l1_fill_threshold_percent);
+}
+
 void
 edp::prefetcher_initialize()
 {
@@ -859,6 +942,18 @@ edp::prefetcher_initialize()
                        settings.l1_fill_threshold_percent)});
     entangling_controls::instances<edp>()[intern_->NAME] = this;
     initialized = true;
+
+    // Screening pool: off, plus every cap in {1, 2, 4, 8, 16} with the L1 fill
+    // cutoff at 0 (all to L2), 50 (the default) or 100 (16 configs, so every
+    // set of a 64-set L1D is used).
+    std::vector<duel_config> pool;
+    pool.push_back({knobs{false, 16, 50}});
+    for (int cap : {1, 2, 4, 8, 16}) {
+        for (int fill : {0, 50, 100}) {
+            pool.push_back({knobs{true, cap, fill}});
+        }
+    }
+    duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
     // std::dec << std::endl;
@@ -946,7 +1041,18 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
         stats.timely++;
     }
 
-    if (settings.enabled) {
+    if (duel.active()) {
+        if (in_warmup && !intern_->warmup) {
+            in_warmup = false;
+            duel.reset_stats();
+        }
+        if (type == access_type::LOAD || type == access_type::RFO) {
+            duel.on_demand(set_duel::set_of(*intern_, addr), blockAddr,
+                           cache_hit, useful_prefetch, ip_,
+                           intern_->retired_instruction_counter);
+        }
+        trigger(this, ipTag, cycle, cpu, 16);
+    } else if (settings.enabled) {
         trigger(this, ipTag, cycle, cpu, settings.max_requests_per_target);
     }
 
@@ -1040,6 +1146,7 @@ edp::prefetcher_cache_fill(champsim::address addr, long set, long way,
 void
 edp::prefetcher_final_stats()
 {
+    duel.finish();
     std::string _NAME = "Entangling Berti";
     std::cout << std::endl;
     std::cout << std::endl;
@@ -1085,7 +1192,7 @@ edp::prefetcher_final_stats()
 void
 edp::prefetcher_cycle_operate()
 {
-    if (!settings.enabled) {
+    if (!settings.enabled && !duel.active()) {
         return;
     }
 
@@ -1096,8 +1203,9 @@ edp::prefetcher_cycle_operate()
     const auto current_cycle =
         intern_->current_time.time_since_epoch() / intern_->clock_period;
     const auto cpu = intern_->cpu;
-    bool fillThisLevel = intern_->get_mshr_occupancy_ratio() * 100 <
-                         settings.l1_fill_threshold_percent;
+    const double mshr_percent = intern_->get_mshr_occupancy_ratio() * 100;
+    bool l1_queue =
+        true; // the first queue below goes to L1D, the second to L2
 
     int insert = rq_occupancy;
     if ((occupancy + rq_occupancy) < (int)intern_->MAX_TAG) {
@@ -1116,6 +1224,11 @@ edp::prefetcher_cycle_operate()
                 if (std::size(vpq) == 0) {
                     break;
                 }
+                // With dueling, the fill cutoff of the target line's set.
+                const bool fillThisLevel =
+                    l1_queue &&
+                    mshr_percent <
+                        knobs_for(vpq.front()).l1_fill_threshold_percent;
 
                 if (bitMap[cpu].shouldPf(vpq.front() >> LOG2_BLOCK_SIZE)) {
                     if (!prefetch_line(champsim::address{vpq.front()},
@@ -1127,6 +1240,12 @@ edp::prefetcher_cycle_operate()
 
                     // Only add if the block will return
                     uint64_t pfBlock = vpq.front() >> LOG2_BLOCK_SIZE;
+                    if (duel.active()) {
+                        duel.on_prefetch(
+                            set_duel::set_of(*intern_,
+                                             champsim::address{vpq.front()}),
+                            pfBlock);
+                    }
                     if (trackLatency[cpu].count(pfBlock) == 0 &&
                         fillThisLevel) {
                         int set =
@@ -1151,7 +1270,7 @@ edp::prefetcher_cycle_operate()
                 vpq.pop();
             }
             // Never fill this level for L2 VPQ
-            fillThisLevel = false;
+            l1_queue = false;
         }
     }
 }
