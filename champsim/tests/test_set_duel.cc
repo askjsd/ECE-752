@@ -220,8 +220,10 @@ main()
         set_duel::Duel<Cfg> d;
         d.init("L", sets, pool(4), Cfg{0});
         assert(d.mode() == set_duel::Mode::learn);
-        assert(d.configs()[0].v == 0 &&
-               d.configs()[1].v == 1); // incumbent, first candidate
+        d.enter_region(10, Cfg{1});
+        assert(d.configs()[0].v == 1);
+        d.enter_region(10, Cfg{0});
+        assert(d.configs()[0].v == 1);
         uint64_t x = 1;
         for (int i = 0; i < 40000; ++i) {
             const long s = static_cast<long>(i % sets);
@@ -240,6 +242,10 @@ main()
         }
         assert(followers3 >= sets - 16);
         d.finish();
+        d.enter_region(20, Cfg{0});
+        assert(d.configs()[0].v == 0);
+        d.enter_region(10, Cfg{1});
+        assert(d.configs()[0].v == 3);
     }
     std::remove((prefix + ".C").c_str());
     std::remove((prefix + ".D").c_str());
