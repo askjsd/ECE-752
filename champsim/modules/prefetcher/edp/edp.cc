@@ -964,6 +964,13 @@ edp::prefetcher_initialize()
         }
     }
     duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
+    learn_fill = env_int("EDP_LEARN_FILL", 0) != 0;
+    if (learn_fill && (duel.active() || !settings.enabled ||
+                       intern_->retired_instruction_counter == nullptr)) {
+        throw std::invalid_argument(
+            "EDP_LEARN_FILL requires enabled EDP, a retirement counter, and "
+            "set dueling disabled");
+    }
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
     // std::dec << std::endl;
@@ -1200,8 +1207,52 @@ edp::prefetcher_final_stats()
 }
 
 void
+edp::tune_fill_threshold()
+{
+    constexpr long long window_instructions = 50000;
+    const auto retired = *intern_->retired_instruction_counter;
+    const auto now = intern_->current_time;
+    if (fill_window_start < 0) {
+        fill_incumbent = settings.l1_fill_threshold_percent;
+    } else if (retired - fill_window_start < window_instructions) {
+        return;
+    } else {
+        const auto elapsed =
+            (now - fill_window_time) * window_instructions /
+            (retired - fill_window_start);
+        if (fill_trial_active) {
+            const bool accepted =
+                elapsed.count() < 0.98 * fill_baseline_time.count();
+            fmt::print("[edp fill] retired={} baseline={} candidate={} "
+                       "accepted={}\n",
+                       retired, fill_incumbent,
+                       settings.l1_fill_threshold_percent, accepted);
+            if (accepted) {
+                fill_incumbent = settings.l1_fill_threshold_percent;
+            }
+            settings.l1_fill_threshold_percent = fill_incumbent;
+        } else {
+            const auto &levels = duel_config::levels(2);
+            fill_baseline_time = elapsed;
+            if (levels[fill_candidate_index] == fill_incumbent) {
+                fill_candidate_index =
+                    (fill_candidate_index + 1) % levels.size();
+            }
+            settings.l1_fill_threshold_percent = levels[fill_candidate_index];
+            fill_candidate_index = (fill_candidate_index + 1) % levels.size();
+        }
+        fill_trial_active = !fill_trial_active;
+    }
+    fill_window_start = retired;
+    fill_window_time = now;
+}
+
+void
 edp::prefetcher_cycle_operate()
 {
+    if (learn_fill && !intern_->warmup) {
+        tune_fill_threshold();
+    }
     if (!settings.enabled && !duel.active()) {
         return;
     }

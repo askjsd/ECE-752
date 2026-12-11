@@ -120,6 +120,14 @@ class edp : public champsim::modules::prefetcher
     void prefetcher_final_stats();
 
   private:
+    void tune_fill_threshold();
+    bool learn_fill = false;
+    long long fill_window_start = -1;
+    champsim::chrono::clock::time_point fill_window_time{};
+    champsim::chrono::picoseconds fill_baseline_time{};
+    int fill_incumbent = 50;
+    std::size_t fill_candidate_index = 0;
+    bool fill_trial_active = false;
     knobs settings;
     bool initialized = false;
     set_duel::Duel<duel_config> duel;
