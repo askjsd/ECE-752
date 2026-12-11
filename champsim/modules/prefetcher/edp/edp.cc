@@ -1217,9 +1217,8 @@ edp::tune_fill_threshold()
     } else if (retired - fill_window_start < window_instructions) {
         return;
     } else {
-        const auto elapsed =
-            (now - fill_window_time) * window_instructions /
-            (retired - fill_window_start);
+        const auto elapsed = (now - fill_window_time) * window_instructions /
+                             (retired - fill_window_start);
         if (fill_trial_active) {
             const bool accepted =
                 elapsed.count() < 0.98 * fill_baseline_time.count();

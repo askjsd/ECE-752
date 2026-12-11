@@ -294,7 +294,8 @@ template <typename Config> class Duel
             region_configs_.at(*active_region_) =
                 configs_[confirming_ ? 1 : 0];
         }
-        const auto [entry, inserted] = region_configs_.try_emplace(region, hint);
+        const auto [entry, inserted] =
+            region_configs_.try_emplace(region, hint);
         active_region_ = region;
         configs_ = {entry->second};
         confirming_ = false;
