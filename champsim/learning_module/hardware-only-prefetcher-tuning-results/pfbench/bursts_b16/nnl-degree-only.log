@@ -1,0 +1,96 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 12296
+Simulation Instructions: 109643
+Number of CPUs: 1
+Page size: 4096
+
+EDP Max Conf: 16 Conf to L1D: 7 Conf to L2: 5
+EDP Num Deltas: 16 Max. Stride: 128
+EDP Masks IP_Tag: 3fff Cycle: ffff Addr: fff
+EDP Sizes Instruction History: 32
+EDP Way Data History: 32 Set Data History: 32
+EDP Entangling Table Inner: 4 Entangling Set: 1 Entangling Ways: 64
+EDP Last Addr Table Set: 1 Last Addr Table Way: 32
+EDP Delta Table Size: 1 Ways: 512
+cpu0_L1I next_n_line: degree 1 distance 1
+[set_duel cpu0_L1I] mode learn: start degree=1 distance=1, 1 candidate(s), 8 leader sets each, score misses, epoch 8192 accesses, min evidence 64 misses, margin 0.02; global knobs stay at the start
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
+Warmup finished CPU 0 instructions: 12298 cycles: 3121 cumulative IPC: 3.94 (Simulation time: 00 hr 00 min 00 sec)
+Warmup complete CPU 0 instructions: 12298 cycles: 3121 cumulative IPC: 3.94 (Simulation time: 00 hr 00 min 00 sec)
+Simulation finished CPU 0 instructions: 109644 cycles: 109787 cumulative IPC: 0.9987 (Simulation time: 00 hr 00 min 00 sec)
+CPU 0 DVFS transitions: 0 time_at_period_ps: 500=54893500
+Simulation complete CPU 0 instructions: 109644 cycles: 109787 cumulative IPC: 0.9987 (Simulation time: 00 hr 00 min 00 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /Users/aayushisingh/Downloads/Pfbench_traces/bursts_b16.champsimtrace
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.9987 instructions: 109644 cycles: 109787 time_ps: 54893500
+CPU 0 Branch Prediction Accuracy: -% MPKI: 0 Average ROB Occupancy at Mispredict: -
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 0
+BRANCH_DIRECT_CALL: 0
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 0
+
+cpu0->LLC TOTAL        ACCESS:       7582 HIT:       1646 MISS:       5936 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:       2494 HIT:        809 MISS:       1685 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:       5078 HIT:        827 MISS:       4251 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:         10 HIT:         10 MISS:          0 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 107.7 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:      22616 HIT:       8678 MISS:      13938 MISS_MERGE:        355
+cpu0->cpu0_L1D LOAD         ACCESS:      15273 HIT:       8676 MISS:       6597 MISS_MERGE:        321
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:       7343 HIT:          2 MISS:       7341 MISS_MERGE:         34
+cpu0->cpu0_L1D WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:       7346 ISSUED:       7346 USEFUL:        887 USELESS:        982
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 52.65 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:      33939 HIT:      33937 MISS:          2 MISS_MERGE:          1
+cpu0->cpu0_L1I LOAD         ACCESS:      16917 HIT:      16917 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:      17022 HIT:      17020 MISS:          2 MISS_MERGE:          1
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:      17068 ISSUED:      17022 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:      13585 HIT:       5220 MISS:       8365 MISS_MERGE:        793
+cpu0->cpu0_L2C LOAD         ACCESS:       6275 HIT:       2997 MISS:       3278 MISS_MERGE:        784
+cpu0->cpu0_L2C RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:       7305 HIT:       2218 MISS:       5087 MISS_MERGE:          9
+cpu0->cpu0_L2C WRITE        ACCESS:          5 HIT:          5 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 84.63 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:       2807
+  ROW_BUFFER_MISS:       3129
+  AVG DBUS CONGESTED CYCLE: 4.008
+Channel 0 WQ ROW_BUFFER_HIT:          0
+  ROW_BUFFER_MISS:          0
+  FULL:          0
+Channel 0 REFRESHES ISSUED:         18
+
+
+Entangling Berti Not_Found_Trigger: 44 Found_ | 7Trigger: 7525
+Entangling Berti Avg. Num Issues Per IP: 0
+Entangling Berti Avg. Num Entangling: 0.142163
+Entangling Berti Entangling Add: 3278 Entangling Full: 0 Entangling Merge: 13397
+Entangling Berti Avg. Issues per trigger: nan
+Entangling Berti To L1D: 0 To L2 Bc High MSHR Use: 0 To L2 Bc Low MSHR Use: 0 To L2: 0
+Entangling Berti Skip_AVG: 0
+-124: 1 | 122: 13 | 46: 1 | -53: 11 | 45: 1 | -54: 9 | 44: 1 | -55: 8 | 38: 2 | -61: 2 | -57: 6 | 42: 3 | -56: 7 | 43: 1 | -58: 5 | 41: 2 | -59: 4 | 40: 3 | -117: 1 | -118: 1 | 39: 3 | -60: 4 | 79: 8 | -20: 5 | 124: 19 | 123: 15 | -18: 9 | 81: 12 | 127: 24 | 128: 24 | 125: 23 | 126: 25 | 24: 36 | -75: 7 | 23: 33 | -76: 9 | -121: 2 | -122: 2 | -125: 3 | -127: 4 | -106: 3 | -108: 4 | -105: 3 | -113: 4 | -112: 3 | -114: 3 | -115: 3 | -109: 5 | -116: 2 | 27: 35 | -72: 5 | 26: 36 | -73: 5 | 6: 1992 | -93: 7 | 5: 1969 | -94: 6 | 14: 635 | -85: 21 | 11: 1438 | -88: 16 | 10: 1705 | -89: 14 | 9: 1932 | -90: 11 | -19: 8 | 80: 12 | 35: 10 | -64: 3 | 31: 15 | -68: 3 | 34: 10 | -65: 2 | 29: 19 | -70: 5 | 33: 12 | -66: 1 | 32: 18 | -67: 3 | 30: 17 | -69: 5 | 25: 33 | -74: 5 | 28: 19 | -71: 6 | 112: 12 | 110: 10 | 108: 8 | 109: 10 | 111: 9 | 113: 10 | 107: 7 | 121: 15 | 120: 12 | 119: 12 | 118: 13 | 115: 10 | 114: 11 | 117: 13 | 116: 11 | 4: 1989 | -95: 7 | 3: 1372 | -96: 4 | -10: 6 | 89: 15 | -123: 3 | -52: 12 | 47: 3 | -50: 15 | 49: 4 | -51: 14 | 48: 4 | -126: 4 | -128: 6 | 78: 8 | -21: 5 | 77: 6 | -22: 4 | 76: 5 | -23: 2 | 74: 9 | -25: 8 | -63: 1 | 36: 5 | 75: 9 | -24: 4 | -62: 1 | 37: 4 | 72: 8 | -27: 8 | 73: 9 | -26: 10 | 71: 7 | -28: 9 | -49: 15 | 50: 5 | 22: 31 | -77: 16 | 21: 27 | -78: 16 | 20: 25 | -79: 17 | 19: 25 | -80: 20 | 18: 24 | -81: 23 | 17: 28 | -82: 20 | -110: 5 | -111: 6 | 16: 30 | -83: 22 | 15: 337 | -84: 24 | 13: 912 | -86: 20 | 12: 1181 | -87: 19 | -29: 10 | 70: 6 | -30: 9 | 69: 6 | -31: 10 | 68: 5 | 8: 2038 | -91: 10 | -32: 13 | 67: 5 | 7: 2060 | -92: 9 | -33: 12 | 66: 7 | -104: 5 | -45: 9 | 54: 6 | -101: 6 | -42: 6 | 57: 9 | -34: 11 | 65: 8 | -102: 7 | -43: 8 | 56: 8 | -46: 10 | 53: 10 | -35: 12 | 64: 9 | -36: 18 | 63: 10 | -37: 13 | 62: 10 | -38: 13 | 61: 10 | -39: 11 | 60: 12 | -99: 4 | -40: 8 | 59: 7 | -100: 7 | -41: 7 | 58: 3 | -103: 7 | -44: 11 | 55: 5 | -47: 10 | 52: 9 | -107: 5 | -48: 13 | 51: 7 | -11: 5 | 88: 14 | -12: 6 | 87: 18 | -13: 6 | 86: 18 | -5: 8 | 94: 21 | -6: 9 | 93: 22 | -7: 9 | 92: 21 | -8: 9 | 91: 21 | -9: 8 | 90: 18 | -14: 8 | 85: 22 | -15: 11 | 84: 22 | -16: 10 | 83: 16 | -17: 10 | 82: 15 | 106: 13 | 105: 12 | 104: 14 | 103: 12 | 102: 9 | -98: 3 | 1: 606 | -1: 3 | 98: 16 | 101: 7 | -2: 4 | 97: 17 | 100: 10 | -4: 7 | 95: 20 | -3: 3 | 96: 18 | 99: 13 | -97: 2 | 2: 952 | 
+cpu0_L1I next_n_line final knobs: degree 1 distance 1
+[set_duel cpu0_L1I] learn: 0 decisions, 0 accepted, 0 not confirmed, 2 epochs without enough evidence; final degree=1 distance=1
