@@ -10,6 +10,8 @@
 #          OUT      results folder             (default: static-clock-results next to this script)
 #          BIN      simulator                  (default: ~/champsim-knobbed-linux/bin/champsim_knobbed)
 #          JOBS     simulations at a time      (default: 12)
+#          DWELL_US also run decimal with these minimum waits between clock changes, in us
+#                   (default: none; example: DWELL_US="5 20 50")
 # Output: $OUT/<program>/<way>.log, one per run, and $OUT/results.csv
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +36,10 @@ for p in "${names[@]}"; do
         boost="${pair%:*}"; ps="${pair#*:}"
         CHAMPSIM_FREQ_SCHEDULE=0:$ps run "$p" "boost-all-$boost" base "$len"
         CHAMPSIM_DVFS_PERIODS_PS=500,$ps run "$p" "decimal-$boost" decimal "$len"
+        for us in ${DWELL_US:-}; do
+            CHAMPSIM_DVFS_MIN_DWELL_NS=$((us * 1000)) CHAMPSIM_DVFS_PERIODS_PS=500,$ps \
+                run "$p" "decimal-dwell${us}us-$boost" decimal "$len"
+        done
         # start boosted, because a recording can begin after the hint at the start of main()
         CHAMPSIM_FREQ_SCHEDULE=0:$ps CHAMPSIM_DVFS_PERIODS_PS=500,$ps run "$p" "skips-$boost" wait "$len"
     done
