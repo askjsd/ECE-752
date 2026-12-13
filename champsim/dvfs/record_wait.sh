@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Record a program three ways: no hints, Daphne's decimal-maths hints, and the new
-# boost-all + skip-chase + skip-lookup hints.
+# boost-all + skip-chase + skip-lookup hints. A program with both kinds of waiting loop is
+# also recorded with each skip flag alone, for wait_carbs.py.
 #   usage: bash record_wait.sh k_ptrchase                          a flagbench program
 #          LABEL=mixed_chase_little DEFS=-DCHASE=500 START_AT=whole \
 #              bash record_wait.sh mixed_wait.c               any C file
@@ -9,7 +10,7 @@
 #          START_AT function to start recording at, to leave out the set-up part
 #          TRACES   where recordings go      (default: ~/traces/static-clock)
 #          DR, PY   DynamoRIO and a Python with capstone (see README.md)
-# Output: $TRACES/LABEL_{base,decimal,wait}.champsim.xz and LABEL.log
+# Output: $TRACES/LABEL_{base,decimal,wait[,chase,lookup]}.champsim.xz and LABEL.log
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -28,12 +29,20 @@ trap 'echo "$LABEL FAILED, see $out/$LABEL.log" >&3' ERR
 cp "$work/p.s" "$work/base.s"
 "$PY" "$repo/champsim/dvfs/fp_boost_pass.py" "$work/p.s" -o "$work/decimal.s" --level 1
 "$PY" "$here/wait_hints.py" "$work/p.s" -o "$work/wait.s" $FLAGS --report
-for v in base decimal wait; do
+versions=(base decimal wait)
+for skip in chase lookup; do
+    "$PY" "$here/wait_hints.py" "$work/p.s" -o "$work/$skip.s" --boost-all --skip-$skip 2> /dev/null
+done
+"$PY" "$here/wait_hints.py" "$work/p.s" -o "$work/all.s" --boost-all 2> /dev/null
+if ! cmp -s "$work/chase.s" "$work/all.s" && ! cmp -s "$work/lookup.s" "$work/all.s"; then
+    versions+=(chase lookup)
+fi
+for v in "${versions[@]}"; do
     gcc -static -no-pie "$work/$v.s" -o "$work/$v"
     "$work/$v" > "$work/$v.out"
     cmp "$work/base.out" "$work/$v.out"        # hints must not change the answer
 done
-for v in base decimal wait; do
+for v in "${versions[@]}"; do
     # no loop chosen: the hinted program is the normal one, so share its recording
     if [[ $v == decimal ]] && cmp -s "$work/base.s" "$work/decimal.s"; then
         cp "$out/${LABEL}_base.champsim.xz" "$out/${LABEL}_decimal.champsim.xz"; continue
