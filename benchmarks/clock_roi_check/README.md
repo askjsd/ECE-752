@@ -1,6 +1,6 @@
 # ECE 752: matched clock smoke test
 
-This package is outside the team repository. It requires an existing checkout at
+This standalone benchmark check does not change the simulator. It requires an existing checkout at
 `9859a66a0f9d575bc18f74149ff25d7c43e698ba`, a Linux ChampSim binary built from that
 snapshot with the DVFS timing changes, DynamoRIO, Python with Capstone, and a C
 compiler. You can use an existing team binary if you know which config built it.
