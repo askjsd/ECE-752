@@ -15,9 +15,11 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <unordered_map>
 #include <string_view>
 #include <vector>
 
+#include "../pc_hints.h"
 #include "../set_duel.h"
 #include "cacheStruct.hh"
 #include "champsim.h"
@@ -81,6 +83,21 @@ class edp : public champsim::modules::prefetcher
     // The knobs that govern a request for this byte address.
     [[nodiscard]] const knobs& knobs_for(uint64_t byte_addr) const;
 
+    // Static per-instruction hints (EDP_PC_HINTS, see ../pc_hints.h), looked up
+    // by the hashed tag of the load whose deltas are being prefetched (the
+    // target of the entangled pair), nullptr if that load has none. A hint wins
+    // over the global knobs and over set dueling for that load's requests.
+    [[nodiscard]] const knobs* hint_for_tag(uint64_t ip_tag) const
+    {
+        if (hint_by_tag.empty())
+            return nullptr;
+        auto it = hint_by_tag.find(ip_tag);
+        return it == hint_by_tag.end() ? nullptr : &it->second;
+    }
+    bool has_hints() const { return !hint_by_tag.empty(); }
+    // L1 fill cutoff for a queued block that a hinted load asked for.
+    std::unordered_map<uint64_t, int> hint_fill;
+
     // The default single-core configuration uses cpu0_L1D.
     static edp *find(std::string_view cache_name);
     [[nodiscard]] knobs get_knobs() const;
@@ -102,6 +119,8 @@ class edp : public champsim::modules::prefetcher
 
   private:
     knobs settings;
+    std::unordered_map<uint64_t, knobs> hint_by_tag;
+    pc_hints::Stats pc_stats;
     bool initialized = false;
     set_duel::Duel<duel_config> duel;
     bool in_warmup = true;

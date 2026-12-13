@@ -97,6 +97,22 @@ next_n_line::prefetcher_initialize()
         pool.push_back({deg, dist});
     }
     duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{degree, distance});
+
+    const int grain = knob_from_env("NNL_PC_GRAIN", 64);
+    if (grain < 1 || (grain & (grain - 1)) != 0) {
+        fmt::print(stderr, "[next_n_line] NNL_PC_GRAIN={} is not a power of two\n", grain);
+        std::exit(1);
+    }
+    const unsigned shift = static_cast<unsigned>(champsim::lg2(static_cast<uint64_t>(grain)));
+    hints.shift = shift;
+    pc_stats.shift = shift;
+    hints.load("NNL_PC_HINTS", intern_->NAME, duel_config{degree, distance},
+               [](const set_duel::KeyValues& kv, duel_config base) {
+                   base.degree = std::clamp(set_duel::get_int(kv, "degree", base.degree), 0, MAX_DEGREE);
+                   base.distance = std::clamp(set_duel::get_int(kv, "distance", base.distance), 1, MAX_DISTANCE);
+                   return base;
+               });
+    pc_stats.configure("NNL_PC_STATS");
 }
 
 next_n_line::duel_config
@@ -127,11 +143,25 @@ next_n_line::prefetcher_cache_operate(
 {
     champsim::block_number line{addr}; // byte address -> cache-line number
 
-    if (duel.active()) {
-        if (in_warmup && !intern_->warmup) {
-            in_warmup = false;
-            duel.reset_stats();
+    if (in_warmup && !intern_->warmup) {
+        in_warmup = false;
+        duel.reset_stats();
+        pc_stats.reset();
+    }
+    if (type == access_type::LOAD) {
+        pc_stats.record(addr.to<uint64_t>(), cache_hit);
+    }
+
+    if (const auto* h = hints.find(addr.to<uint64_t>())) {
+        for (int i = 0; i < h->degree; ++i) {
+            if (!prefetch_line(champsim::address{line + (h->distance + i)}, true, metadata_in)) {
+                break;
+            }
         }
+        return metadata_in;
+    }
+
+    if (duel.active()) {
         if (type == access_type::LOAD) {
             duel.on_demand(set_duel::set_of(*intern_, addr),
                            line.to<uint64_t>(), cache_hit, useful_prefetch,
@@ -185,4 +215,5 @@ next_n_line::prefetcher_final_stats()
     fmt::print("{} next_n_line final knobs: degree {} distance {}\n",
                intern_->NAME, degree, distance);
     duel.finish();
+    pc_stats.print(intern_->NAME);
 }

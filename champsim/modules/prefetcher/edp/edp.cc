@@ -673,6 +673,8 @@ trigger_get_deltas_and_addr_from_entangling(
                   std::end(deltaEntry->deltas));
 
         uint64_t pfRequestIP = 0;
+        // A static hint on the target load decides its cap, alone.
+        const edp::knobs* hint = cache->hint_for_tag(deltaEntry->tag);
         std::vector<uint64_t> per_config; // duel mode: requests counted per config
         int indexPfRequest = 0;
         for (const auto delta : deltaEntry->deltas) {
@@ -688,7 +690,12 @@ trigger_get_deltas_and_addr_from_entangling(
                 continue;
             }
 
-            if (cache->duel_active()) {
+            if (hint != nullptr) {
+                if (!hint->enabled ||
+                    pfRequestIP >= static_cast<uint64_t>(hint->max_requests_per_target)) {
+                    break;
+                }
+            } else if (cache->duel_active()) {
                 // Count requests per config, as if each config ran alone: a request
                 // is the n-th of config c if c would have issued n-1 before it. The
                 // config of the set the line lands in decides, so a minority of sets
@@ -810,12 +817,16 @@ trigger(edp *cache, uint64_t ipTag, uint64_t current_cycle, int32_t cpu,
         if (fillThisLevel) {
             if (!edp_vpq_to_l1_set[cpu].count(pfBlock)) {
                 if (std::size(edp_vpq_to_l1[cpu]) == edp_vpq_size) {
-                    edp_vpq_to_l1_set[cpu].erase(edp_vpq_to_l1[cpu].front() >>
-                                                 LOG2_BLOCK_SIZE);
+                    const uint64_t old = edp_vpq_to_l1[cpu].front() >> LOG2_BLOCK_SIZE;
+                    edp_vpq_to_l1_set[cpu].erase(old);
+                    cache->hint_fill.erase(old);
                     edp_vpq_to_l1[cpu].pop();
                 }
                 edp_vpq_to_l1[cpu].push(delta.pfaddr);
                 edp_vpq_to_l1_set[cpu].insert(pfBlock);
+                if (const auto* h = cache->hint_for_tag(delta.tag)) {
+                    cache->hint_fill[pfBlock] = h->l1_fill_threshold_percent;
+                }
             }
         } else {
             if (!edp_vpq_to_l2_set[cpu].count(pfBlock) &&
@@ -934,6 +945,28 @@ edp::prefetcher_initialize()
     entangling_controls::instances<edp>()[intern_->NAME] = this;
     initialized = true;
 
+    // Static per-instruction hints, keyed by full PC in the file and by the
+    // same hashed tag EDP itself uses for the load at run time.
+    pc_hints::Table<knobs> table;
+    table.load("EDP_PC_HINTS", intern_->NAME, settings,
+               [](const set_duel::KeyValues& kv, knobs base) {
+                   base.enabled = set_duel::get_int(kv, "enabled", base.enabled) != 0;
+                   base.max_requests_per_target = std::clamp(
+                       set_duel::get_int(kv, "max_requests", base.max_requests_per_target), 1, 16);
+                   base.l1_fill_threshold_percent = std::clamp(
+                       set_duel::get_int(kv, "l1_fill", base.l1_fill_threshold_percent), 0, 100);
+                   return base;
+               });
+    hint_by_tag.clear();
+    for (const auto& [pc, k] : table.by_key) {
+        const uint64_t tag = (pc ^ (pc >> 2) ^ (pc >> 5)) & ipTagMask;
+        if (!hint_by_tag.emplace(tag, k).second) {
+            std::cout << intern_->NAME << " EDP_PC_HINTS: two hinted loads share tag "
+                      << std::hex << tag << std::dec << "; keeping the first" << std::endl;
+        }
+    }
+    pc_stats.configure("EDP_PC_STATS");
+
     // Screening pool: off, plus every cap in {1, 2, 4, 8, 16} with the L1 fill
     // cutoff at 0 (all to L2), 50 (the default) or 100 (16 configs, so every
     // set of a 64-set L1D is used).
@@ -1032,11 +1065,15 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
         stats.timely++;
     }
 
+    if (in_warmup && !intern_->warmup) {
+        in_warmup = false;
+        duel.reset_stats();
+        pc_stats.reset();
+    }
+    if (type == access_type::LOAD || type == access_type::RFO) {
+        pc_stats.record(ip_, cache_hit);
+    }
     if (duel.active()) {
-        if (in_warmup && !intern_->warmup) {
-            in_warmup = false;
-            duel.reset_stats();
-        }
         if (type == access_type::LOAD || type == access_type::RFO) {
             duel.on_demand(set_duel::set_of(*intern_, addr), blockAddr,
                            cache_hit, useful_prefetch, ip_);
@@ -1044,6 +1081,8 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
         trigger(this, ipTag, cycle, cpu, 16);
     } else if (settings.enabled) {
         trigger(this, ipTag, cycle, cpu, settings.max_requests_per_target);
+    } else if (has_hints()) {
+        trigger(this, ipTag, cycle, cpu, 0); // only hinted loads prefetch
     }
 
     if (cache_hit) {
@@ -1137,6 +1176,7 @@ void
 edp::prefetcher_final_stats()
 {
     duel.finish();
+    pc_stats.print(intern_->NAME);
     std::string _NAME = "Entangling Berti";
     std::cout << std::endl;
     std::cout << std::endl;
@@ -1182,7 +1222,7 @@ edp::prefetcher_final_stats()
 void
 edp::prefetcher_cycle_operate()
 {
-    if (!settings.enabled && !duel.active()) {
+    if (!settings.enabled && !duel.active() && !has_hints()) {
         return;
     }
 
@@ -1214,10 +1254,16 @@ edp::prefetcher_cycle_operate()
                     break;
                 }
                 // With dueling, the fill cutoff of the target line's set.
-                const bool fillThisLevel =
-                    l1_queue &&
-                    mshr_percent <
-                        knobs_for(vpq.front()).l1_fill_threshold_percent;
+                // A hinted load's own cutoff wins.
+                int cutoff = knobs_for(vpq.front()).l1_fill_threshold_percent;
+                if (l1_queue && !hint_fill.empty()) {
+                    auto hf = hint_fill.find(vpq.front() >> LOG2_BLOCK_SIZE);
+                    if (hf != hint_fill.end()) {
+                        cutoff = hf->second;
+                        hint_fill.erase(hf);
+                    }
+                }
+                const bool fillThisLevel = l1_queue && mshr_percent < cutoff;
 
                 if (bitMap[cpu].shouldPf(vpq.front() >> LOG2_BLOCK_SIZE)) {
                     if (!prefetch_line(champsim::address{vpq.front()},

@@ -6,6 +6,7 @@
 #include <vector>
 #include <string_view>
 
+#include "../pc_hints.h"
 #include "../set_duel.h"
 #include "address.h"
 #include "modules.h"
@@ -38,6 +39,12 @@
 // after that. A new value takes effect on the cache's next access.
 // Starting values can be set without recompiling through the environment
 // variables NNL_DEGREE and NNL_DISTANCE.
+//
+// Static hints (see ../pc_hints.h): NNL_PC_HINTS=<file> gives chosen code
+// chunks their own degree/distance; NNL_PC_GRAIN is the chunk size in bytes
+// (a power of two, default 64 = one line). NNL_PC_STATS=N prints the N chunks
+// with the most L1I misses. A hinted chunk ignores the global knobs and set
+// dueling.
 //
 // Set dueling (see ../set_duel.h): with DUEL_SCREEN_OUT or DUEL_CONFIGS set,
 // each candidate line is prefetched only if the (degree, distance) config of
@@ -106,6 +113,8 @@ struct next_n_line : public champsim::modules::prefetcher
     int degree = 1;
     int distance = 1;
     set_duel::Duel<duel_config> duel;
+    pc_hints::Table<duel_config> hints;
+    pc_hints::Stats pc_stats;
     bool in_warmup = true;
 };
 

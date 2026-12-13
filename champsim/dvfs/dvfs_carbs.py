@@ -197,6 +197,7 @@ def main():
     ap.add_argument("--warmup", type=int, default=100_000)
     ap.add_argument("--sim", type=int, default=5_000_000)
     ap.add_argument("--workdir")
+    ap.add_argument("--tuners", default="carbs,random,hillclimb", help="comma-separated subset to run")
     ap.add_argument("--binary", default=os.path.expanduser("~/champsim-knobbed-linux/bin/champsim_knobbed"))
     a = ap.parse_args()
 
@@ -214,6 +215,8 @@ def main():
     for name, fn, kw in (("carbs", tuners.carbs, {"bootstrap": False}),
                          ("random", tuners.random_search, {}),
                          ("hillclimb", tuners.hill_climb, {})):
+        if name not in a.tuners.split(","):
+            continue
         for seed in range(a.seeds):
             results[name].append(fn(KnobLUT(ev), a.budget, seed, **kw))
             save()
