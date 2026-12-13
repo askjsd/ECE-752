@@ -1,0 +1,84 @@
+# ECE 752 • Does a regional EDP starting value help?
+Three Pfbench microbenchmarks on the Linux duel simulator. The prototype runs as a build-time patch against the exact tested source. The default simulator on this branch stays unchanged.
+
+**Start here** &nbsp; [Matched timings](results/matched.csv) | [Run grid](grid.csv) | [Learning events](results/events.csv) | [Reproduce](#reproduce)
+
+**The measured runs do not establish an early advantage from compiler hints.** Gather was the only input whose training selected different settings. The combined run initially took longer than runtime alone. By the last checkpoint it saved 0.20% against runtime, while holding the seed fixed saved 4.22% against fixed defaults. Combined took 4.65% longer than static there. Stream and phase both received the default settings, so neither demonstrates a gain from better setting selection.
+
+## Read the measured results
+
+Times below are cumulative simulated microseconds. Each row ends on the same retired instruction count across all four arms. Percent change is 100 × (combined time / runtime time − 1). Negative means less elapsed time. Within each workload the four arms replay the identical 635,000-record trace from one compiler-marked binary, with the same simulator binary and warm-up request. The rows across workloads are separate experiments.
+
+| Pfbench | Seed cap / fill | Exact ROI retired | Fixed | Static | Runtime | Combined | Combined vs runtime |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Sequential stream | 16 / 50% | 49,998 | 37.875 | 37.875 | 37.8245 | 37.8245 | 0.00% |
+| | | 599,861 | 170.558 | 170.558 | 173.846 | 172.6295 | −0.70% |
+| Indirect gather | 4 / 100% | 50,000 | 42.2635 | 42.4985 | 42.2635 | 42.4985 | +0.56% |
+| | | 599,989 | 156.818 | 150.1985 | 157.502 | 157.1865 | −0.20% |
+| Alternating phase | 16 / 50% | 49,997 | 31.2855 | 31.2855 | 31.2855 | 31.2855 | 0.00% |
+| | | 599,999 | 270.946 | 270.946 | 271.247 | 271.247 | 0.00% |
+
+**Read results/matched.csv first.** The eight cumulative targets are 25k, 50k, 100k, 200k, 300k, 400k, 500k and 600k. ChampSim retires up to four instructions per cycle. We logged end-of-cycle counts during the last 512 instructions up to each target and used the largest shared count at or below it, chosen without consulting times. The first probe pass had only coarse crossings. Both passes gave identical endpoint rows, including unadjusted actual counts in matrix.csv. The dense pass supplies the exact comparisons. The instrumentation only reads counters. No clock, retirement or stopping rules changed.
+
+* **Gather** began 0.77% slower near 25k. The first measured checkpoint ahead of runtime was 499,975 instructions (0.05% less time). The two learners accepted their first fill change after 102,688 and 102,700 ROI instructions respectively, switching to 0%, then both accepted 75% near 511k. Their final reported caps remained 16 and 4. The runtime learner did not preserve the static seed's advantage. Results cover one profile split and offer no evidence of stable convergence.
+* **Stream** was tied through the 300k checkpoint. The combined learner returned to cap 16 after 485,694 instructions while runtime ended at 8. The seed was identical to default. Entry restarts the trial and changes alignment with subsequent traffic, so the later difference cannot be credited to a better seed. Gather also includes this entry effect.
+* **Phase** alternates randomly placed two-line runs with sequential accesses. Both learners accepted cap 8 at 281,985 and fill 25% at 381,985. Their elapsed times matched at all eight checkpoints. There is one compiled function region for this workload. The individual phases are internal to it.
+
+See learning.csv for confirmed cap moves and accepted fill updates. events.csv retains the event text and subtracts actual warm-up from absolute retirement counts. A provisional switch can be undone. The last accepted move does not establish convergence.
+
+## What ran and what remains open
+
+| Source | Fixed defaults | Static | Runtime only | Combined |
+|---|---|---|---|---|
+| Unmodified main, each of three traces | Ran | No EDP decoder | Ran | No EDP decoder |
+| Private prototype, each of three traces | Ran | Ran | Ran | Ran |
+
+The six upstream controls matched their prototype counterparts exactly in instructions, cycles and elapsed ps. The 12 prototype cells all used one simulator. Fixed starts EDP at cap 16 and fill 50%, learning disabled. Static applies the compiled seed once, learning disabled. Runtime starts learning from defaults. Combined enters the region with that same static seed and continues cap and fill learning. The enable bit stays on for every run. Cap limits requests per prediction target. Fill is the L1D pressure threshold for routing requests to L2. Next-N-Line instruction prefetching stays fixed at degree 1 and distance 1. No compiler-seeded NNL, mixed dual-policy, production decoder, multi-region return or DVFS × EDP interaction is claimed.
+
+The [clock check](../clock_roi_check) is a separate experiment. All prefetch runs here used a 500 ps clock and had zero transitions. IPC is retired instructions divided by cycles. Time is ChampSim ROI time_ps, independent of host runtime.
+
+## Source audit and EDP bridge
+
+The measured baseline is [69fa9105c9f6dc3967b77556628adedb98a683ba](https://github.com/askjsd/ECE-752/tree/69fa9105c9f6dc3967b77556628adedb98a683ba). The Kewei branch predates parts of that baseline. The build extracts only the 322 inputs in [source-blobs.txt](evidence/source-blobs.txt) from local Git objects. It verifies their IDs and applies the two patches in a new build directory. See the [software handoff contract](https://github.com/askjsd/ECE-752/blob/69fa9105c9f6dc3967b77556628adedb98a683ba/champsim/learning_module/README.md#software-handoff).
+
+1. The first missing contract is the producer and decoder for EDP settings. The existing region_hints.py emits KNOBBED_PC_REGIONS for a different prefetcher. The duel config uses next_n_line and edp. The normal DynamoRIO converter packs a 64-byte little-endian record with IP, branch fields, register IDs and memory addresses. It recognizes a DVFS marker in destination register slot zero (254). No EDP tuple is encoded or decoded. See dr_trace/to_champsim.py lines 23–27 and 171 and source-linux/inc/instruction.h lines 135–141.
+2. Linux src/ooo_cpu.cc lines 505 and 614 carry the load IP into the request. src/cache.cc line 265 passes it into EDP. [edp.cc](https://github.com/askjsd/ECE-752/blob/69fa9105c9f6dc3967b77556628adedb98a683ba/champsim/modules/prefetcher/edp/edp.cc#L875) provides enter_duel_region but its normal cache callback has no caller for that API. set_duel.h lines 285–336 implement the region lookup and restart. The earlier synthetic-ID unit test alone cannot verify the handoff.
+3. **Local profile-guided compiler prototype.** suite.py builds a reduced Pfbench dispatcher, retaining the project kernel bodies and pfb_roi_begin. Six fixed candidate pairs taken from EDP's screening pool run per training input on upstream, targeting 200k instructions after 2,048 warm-up. Minimum measured ps per retired instruction wins with list order breaking ties in favor of defaults. Training uses seed 11, test seed 37. Stream uses 8,192 vs 16,384 lines because its access sequence ignores the seed. Gather uses 8,192 index entries and 8,192 data lines. Phase changes every 2,048 accesses. Actual trace commands are in evidence/train.log and prepare.log. The training objective is used only to choose settings. No held-out timing selects a seed.
+4. GCC compiles the generated hints.c with function references and settings into an ELF .edp_hint section linked into the held-out workload. The settings originate in offline profiling. GCC emits the records and the linker resolves addresses. No existing team compiler pass is credited with generating EDP settings. objcopy extracts the section and nm supplies function sizes for a sorted, half-open PC map in decimal. The normal ChampSim trace has no inserted records. The [region patch](region.patch) reads this sidecar only when requested. It applies set_knobs or enter_duel_region in the live L1D callback on the first matching post-warm-up load. The function start is the ID. Unmapped loads retain the prior setting. This single-core prototype omits modeled metadata lookup overhead and uses cache arrival order.
+5. The 25k gather gate checks the real load PC 0x404620, the k_gather interval beginning at 0x4041c0, the extracted 4 / 100 pair, and the effective configuration from both static and learning paths. The combined log independently records the learner's region entry. See [gate.csv](results/gate.csv) and logs/prototype-gather-combined-25000-16-50.log in [logs.zip](results/logs.zip). The filename suffix denotes process defaults. seed_cap and seed_fill show the delivered values. Trace record 2,054 is the first measured occurrence of that load PC. The simulator log reports 2,056 total retired at callback time. These counters have different meanings.
+
+These are bounded trace-driven microbenchmarks. They do not estimate application performance, energy, significance across seeds or the value of a production compiler. The tests do not charge calibration or sidecar parsing to the simulated CPU.
+
+## Reproduce
+
+Run from benchmarks/edp_matched with Python 3.11 or later. Verification checks the saved simulator outputs and does not launch new simulations.
+
+    python -B bench.py verify
+
+On Linux or WSL, the following also checks file hashes.
+
+    bash run.sh verify
+
+For a simulator replay, make sure the pinned commit is present in the local clone. A shallow or single-branch clone may need to fetch main first. Use Bash, git, patch, GNU make, binutils and an existing ChampSim vcpkg_installed directory with x64-linux headers and libraries for CLI11, fmt 10, nlohmann-json, zlib, bzip2 and liblzma. The recorded build used GCC 14.2.0 on Debian 13. Use a new Linux build path without spaces.
+
+    export DEPS=/absolute/path/to/vcpkg_installed
+    work=$(mktemp -d)
+    bash run.sh build "$work/bin"
+    bash run.sh gate "$work/bin" "$work/gate"
+    bash run.sh replay "$work/bin" "$work/replay"
+
+The gate checks static and combined delivery of a nondefault setting on gather. Replay uses the six archived input traces, reruns the six baseline controls, two short gates and twelve prototype cells, then compares the timings and learning events to the saved CSVs. The three training traces are verified by hash. Calibration is repeated only by fresh.
+
+For new profiles and traces, also install static C libraries, Capstone 5.0.9 and DynamoRIO 11.92.20798 on a host permitting setarch -R.
+
+    export DR=/absolute/path/to/DynamoRIO-Linux-11.92.20798
+    bash run.sh fresh "$work/bin" "$work/regenerated"
+
+Each output directory must be new. Toolchain or input changes may change function addresses, profile winners or event timing. The gate fails if a new training split selects the default for gather. Investigate changed inputs before comparing results.
+
+## Evidence
+
+- [Configuration](champsim_config_duel.json), [measured executable hashes](evidence/observed.sha256) and [replay hashes](evidence/replay-binaries.sha256). The dense probe is exact/prototype. The earlier prototype had only coarse crossings.
+- [Training measurements](results/train.csv), [generated C](results/hints.c), [ELF dump](results/elf.txt), selected symbols in results/test.nm, and [the region map](results/test.map).
+- [Raw logs and per-run JSON commands](results/logs.zip). Paths in CSV rows refer to files inside the ZIP. The verifier extracts them automatically. [Unmodified controls](results/upstream.csv) and [all four prototype modes](results/matrix.csv) retain the original retirement overshoot. Use [matched.csv](results/matched.csv) for comparisons.
+- [Region decoder](region.patch) and [passive retirement probe](prefix.patch). The initial runs used the train, prepare and matrix entry points in suite.py. The branch wrapper sources the same input files from Git and shares the parser in clock_roi_check.

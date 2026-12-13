@@ -1,0 +1,57 @@
+--- a/champsim/modules/prefetcher/edp/edp.cc
++++ b/champsim/modules/prefetcher/edp/edp.cc
+@@ -9,6 +9,9 @@
+ // Source: CMU-SAFARI/DPC4 commit 051684493c8439312b9c4c3af38fa25100834afa,
+ // submissions/EDP/edp. This port uses the team's ChampSim cache interface.
+ #include <numeric>
++#include <fstream>
++#include <sstream>
++#include <cstdlib>
+ #include <queue>
+ #include <stdexcept>
+ #include <unordered_set>
+@@ -1023,6 +1026,44 @@
+ {
+     uint64_t address = addr.to<uint64_t>();
+     uint64_t ip_ = ip.to<uint64_t>();
++    // Private, single-core region sidecar. No change to the instruction trace.
++    struct Region { uint64_t lo, hi; int cap, fill; };
++    static const auto regions = [] {
++        std::vector<Region> result;
++        if (const char* file = std::getenv("EDP_REGION_MAP")) {
++            std::ifstream input(file);
++            if (!input) throw std::runtime_error("cannot open EDP region map");
++            for (std::string line; std::getline(input, line);) {
++                Region r{};
++                std::istringstream row(line);
++                std::string extra;
++                if (!(row >> r.lo >> r.hi >> r.cap >> r.fill) || (row >> extra) ||
++                    !r.lo || r.lo >= r.hi || (!result.empty() && r.lo < result.back().hi) ||
++                    r.cap < 1 || r.cap > 16 || r.fill < 0 || r.fill > 100)
++                    throw std::runtime_error("invalid EDP region map");
++                result.push_back(r);
++            }
++            if (result.empty()) throw std::runtime_error("empty EDP region map");
++        }
++        return result;
++    }();
++    static uint64_t active = 0; // one L1D instance per simulator process
++    if (!regions.empty() && !intern_->warmup && type == access_type::LOAD) {
++        for (const auto& r : regions) {
++            if (r.lo <= ip_ && ip_ < r.hi && active != r.lo) {
++                const knobs seed{true, r.cap, r.fill};
++                const bool learn = duel.mode() == set_duel::Mode::learn;
++                if (learn) enter_duel_region(r.lo, seed);
++                else set_knobs(seed);
++                active = r.lo;
++                const auto actual = learn ? duel.confirmed_config().k : get_knobs();
++                fmt::print("[region] pc={} id={} retired={} learn={} enabled={} cap={} fill={}\n",
++                           ip_, active, *intern_->retired_instruction_counter, int(learn),
++                           int(actual.enabled), actual.max_requests_per_target, actual.l1_fill_threshold_percent);
++                break;
++            }
++        }
++    }
+     auto current_cycle =
+         intern_->current_time.time_since_epoch() / intern_->clock_period;
+     int32_t cpu = intern_->cpu;

@@ -1,0 +1,24 @@
+gcc -O2 -g -std=gnu11 -DPFB_NO_SWPF -fno-tree-vectorize -fno-tree-loop-distribute-patterns -fno-unroll-loops -fno-pie -fno-omit-frame-pointer -I benchmarks/pfbench -c driver.c benchmarks/pfbench/pfb_common.c benchmarks/pfbench/k_stream.c benchmarks/pfbench/k_indirect.c benchmarks/pfbench/k_mix.c
+gcc -static -no-pie -Wl,--build-id=none driver.o pfb_common.o k_stream.o k_indirect.o k_mix.o -lm -o train
+nm -S --defined-only train
+bash trace.sh -S pfb_roi_begin -W 4500000 -t 230000 -o train-stream.champsim -- ./train stream --perf=off --seed=11 --region-lines=8192 --step-bytes=64 --passes=20
+bash trace.sh -S pfb_roi_begin -W 4500000 -t 230000 -o train-gather.champsim -- ./train gather --perf=off --seed=11 --a-lines=8192 --n=8192 --reps=32 --dist=0
+bash trace.sh -S pfb_roi_begin -W 4500000 -t 230000 -o train-phase.champsim -- ./train phase --perf=off --seed=11 --phase-accesses=2048 --phases=40 --region-lines=8192 --rand-run-lines=2
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 200000 train-gather.champsim
