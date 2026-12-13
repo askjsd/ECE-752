@@ -9,11 +9,11 @@ Page size: 4096
 [knobbed cpu0_L1D] default hint: word=0x536 source=2 trigger=1 confirm=2 level=1 (distance=1 degree=2) fill=1 throttle=1 fallback=0 regions=0
 [knobbed cpu0_L1D] fixed constants: epoch=4096 min_issued=16 acc_floor=0.10 acc_low=0.40 acc_high=0.75 early_high=0.30 suspend_epochs=4 acc_ewma_start=1.0 gate_low=0.34 gate_high=0.67 table_sets=256 table_ways=4 pending_max=64 track_max=4096 markov_max=65536 inflight_expire=2000 lower_expire=100000
 Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
-Warmup finished CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 00 sec)
-Warmup complete CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 00 sec)
-Simulation CPU 0 warning: IPC 0.021007 < 0.05
-Simulation CPU 0 panic: IPC 0.0029091 < 0.01
-DEADLOCK! CPU 0 cycle 24714608
+Warmup finished CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 01 sec)
+Warmup complete CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 01 sec)
+Simulation CPU 0 warning: IPC 0.020278 < 0.05
+Simulation CPU 0 panic: IPC 0.002312 < 0.01
+DEADLOCK! CPU 0 cycle 14484353
 cpu0_IFETCH empty
 
 cpu0_DECODE empty
@@ -26,7 +26,7 @@ Frontend Register Allocation Table        Backend Register Allocation Table
 Arch reg:   0    Phys reg:  -1            Arch reg:   0    Phys reg:  -1
 Arch reg:   1    Phys reg:  -1            Arch reg:   1    Phys reg:  -1
 Arch reg:   2    Phys reg:  -1            Arch reg:   2    Phys reg:  -1
-Arch reg:   3    Phys reg:  54            Arch reg:   3    Phys reg:  54
+Arch reg:   3    Phys reg:  40            Arch reg:   3    Phys reg:  40
 Arch reg:   4    Phys reg:  47            Arch reg:   4    Phys reg:  47
 Arch reg:   5    Phys reg:  11            Arch reg:   5    Phys reg:  11
 Arch reg:   6    Phys reg:  30            Arch reg:   6    Phys reg:  30
@@ -48,8 +48,8 @@ Arch reg:  21    Phys reg:  -1            Arch reg:  21    Phys reg:  -1
 Arch reg:  22    Phys reg:  -1            Arch reg:  22    Phys reg:  -1
 Arch reg:  23    Phys reg:  -1            Arch reg:  23    Phys reg:  -1
 Arch reg:  24    Phys reg:  -1            Arch reg:  24    Phys reg:  -1
-Arch reg:  25    Phys reg:   8            Arch reg:  25    Phys reg:   8
-Arch reg:  26    Phys reg:  40            Arch reg:  26    Phys reg:  40
+Arch reg:  25    Phys reg:  74            Arch reg:  25    Phys reg:  74
+Arch reg:  26    Phys reg:   3            Arch reg:  26    Phys reg:   3
 Arch reg:  27    Phys reg:  -1            Arch reg:  27    Phys reg:  -1
 Arch reg:  28    Phys reg:  -1            Arch reg:  28    Phys reg:  -1
 Arch reg:  29    Phys reg:  -1            Arch reg:  29    Phys reg:  -1
@@ -123,7 +123,7 @@ Arch reg:  96    Phys reg:  -1            Arch reg:  96    Phys reg:  -1
 Arch reg:  97    Phys reg:  -1            Arch reg:  97    Phys reg:  -1
 Arch reg:  98    Phys reg:  -1            Arch reg:  98    Phys reg:  -1
 Arch reg:  99    Phys reg:  -1            Arch reg:  99    Phys reg:  -1
-Arch reg: 100    Phys reg:  51            Arch reg: 100    Phys reg:  51
+Arch reg: 100    Phys reg:  20            Arch reg: 100    Phys reg:  20
 Arch reg: 101    Phys reg:  63            Arch reg: 101    Phys reg:  63
 Arch reg: 102    Phys reg:  52            Arch reg: 102    Phys reg:  52
 Arch reg: 103    Phys reg:  75            Arch reg: 103    Phys reg:  75
@@ -138,7 +138,7 @@ Arch reg: 111    Phys reg:  96            Arch reg: 111    Phys reg:  96
 Arch reg: 112    Phys reg:  36            Arch reg: 112    Phys reg:  36
 Arch reg: 113    Phys reg:  16            Arch reg: 113    Phys reg:  16
 Arch reg: 114    Phys reg:  29            Arch reg: 114    Phys reg:  29
-Arch reg: 115    Phys reg: 127            Arch reg: 115    Phys reg: 127
+Arch reg: 115    Phys reg:   0            Arch reg: 115    Phys reg:   0
 Arch reg: 116    Phys reg:  -1            Arch reg: 116    Phys reg:  -1
 Arch reg: 117    Phys reg:  -1            Arch reg: 117    Phys reg:  -1
 Arch reg: 118    Phys reg:  -1            Arch reg: 118    Phys reg:  -1
@@ -281,15 +281,15 @@ Arch reg: 254    Phys reg:  -1            Arch reg: 254    Phys reg:  -1
 Arch reg: 255    Phys reg:  -1            Arch reg: 255    Phys reg:  -1
 
 Physical Register File
-Phys reg:   0	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
+Phys reg:   0	 Arch reg: 115	 Producer: 325894	 Valid: true	 Busy: true
 Phys reg:   1	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:   2	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
-Phys reg:   3	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
+Phys reg:   3	 Arch reg:  26	 Producer: 325903	 Valid: true	 Busy: true
 Phys reg:   4	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:   5	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:   6	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:   7	 Arch reg:  13	 Producer: 0	 Valid: true	 Busy: true
-Phys reg:   8	 Arch reg:  25	 Producer: 339161	 Valid: true	 Busy: true
+Phys reg:   8	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:   9	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  10	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  11	 Arch reg:   5	 Producer: 279448	 Valid: true	 Busy: true
@@ -301,7 +301,7 @@ Phys reg:  16	 Arch reg: 113	 Producer: 279465	 Valid: true	 Busy: true
 Phys reg:  17	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  18	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  19	 Arch reg:  12	 Producer: 279453	 Valid: true	 Busy: true
-Phys reg:  20	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
+Phys reg:  20	 Arch reg: 100	 Producer: 325895	 Valid: true	 Busy: true
 Phys reg:  21	 Arch reg: 107	 Producer: 279458	 Valid: true	 Busy: true
 Phys reg:  22	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  23	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
@@ -321,7 +321,7 @@ Phys reg:  36	 Arch reg: 112	 Producer: 279467	 Valid: true	 Busy: true
 Phys reg:  37	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  38	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  39	 Arch reg: 105	 Producer: 279460	 Valid: true	 Busy: true
-Phys reg:  40	 Arch reg:  26	 Producer: 339162	 Valid: true	 Busy: true
+Phys reg:  40	 Arch reg:   3	 Producer: 325888	 Valid: true	 Busy: true
 Phys reg:  41	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  42	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  43	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
@@ -332,10 +332,10 @@ Phys reg:  47	 Arch reg:   4	 Producer: 279444	 Valid: true	 Busy: true
 Phys reg:  48	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  49	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  50	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
-Phys reg:  51	 Arch reg: 100	 Producer: 339163	 Valid: true	 Busy: true
+Phys reg:  51	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  52	 Arch reg: 102	 Producer: 279445	 Valid: true	 Busy: true
 Phys reg:  53	 Arch reg:   7	 Producer: 0	 Valid: true	 Busy: true
-Phys reg:  54	 Arch reg:   3	 Producer: 339160	 Valid: true	 Busy: true
+Phys reg:  54	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  55	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  56	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  57	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
@@ -355,7 +355,7 @@ Phys reg:  70	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  71	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  72	 Arch reg:   9	 Producer: 279461	 Valid: true	 Busy: true
 Phys reg:  73	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
-Phys reg:  74	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
+Phys reg:  74	 Arch reg:  25	 Producer: 325900	 Valid: true	 Busy: true
 Phys reg:  75	 Arch reg: 103	 Producer: 279456	 Valid: true	 Busy: true
 Phys reg:  76	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg:  77	 Arch reg: 110	 Producer: 279466	 Valid: true	 Busy: true
@@ -408,7 +408,7 @@ Phys reg: 123	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg: 124	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 Phys reg: 125	 Arch reg:  10	 Producer: 279452	 Valid: true	 Busy: true
 Phys reg: 126	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
-Phys reg: 127	 Arch reg: 115	 Producer: 339164	 Valid: true	 Busy: true
+Phys reg: 127	 Arch reg: 255	 Producer: 0	 Valid: false	 Busy: false
 
 [cpu0_LQ] entry:   0 empty
 [cpu0_LQ] entry:   1 empty
@@ -642,4 +642,4 @@ DRAM Channel 0
 [WQ] entry:  18 empty
 [WQ] entry:  19 empty
 [WQ] entry:  20 empty
-[WQ] entr
+[WQ] entry

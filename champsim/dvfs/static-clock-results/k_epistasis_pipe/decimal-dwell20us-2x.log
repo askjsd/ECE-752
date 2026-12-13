@@ -11,9 +11,9 @@ Page size: 4096
 Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
 Warmup finished CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 01 sec)
 Warmup complete CPU 0 instructions: 100001 cycles: 26747 cumulative IPC: 3.739 (Simulation time: 00 hr 00 min 01 sec)
-Simulation finished CPU 0 instructions: 5850000 cycles: 2283779 cumulative IPC: 2.562 (Simulation time: 00 hr 00 min 30 sec)
-CPU 0 DVFS transitions: 37 time_at_period_ps: 250=364819500 500=412250500
-Simulation complete CPU 0 instructions: 5850000 cycles: 2283779 cumulative IPC: 2.562 (Simulation time: 00 hr 00 min 30 sec)
+Simulation finished CPU 0 instructions: 5850000 cycles: 2311686 cumulative IPC: 2.531 (Simulation time: 00 hr 00 min 31 sec)
+CPU 0 DVFS transitions: 37 time_at_period_ps: 250=371798500 500=412246000
+Simulation complete CPU 0 instructions: 5850000 cycles: 2311686 cumulative IPC: 2.531 (Simulation time: 00 hr 00 min 31 sec)
 
 ChampSim completed all CPUs
 
@@ -22,7 +22,7 @@ CPU 0 runs /root/traces/static-clock/k_epistasis_pipe_decimal.champsim.xz
 
 Region of Interest Statistics
 
-CPU 0 cumulative IPC: 2.562 instructions: 5850000 cycles: 2283779 time_ps: 777070000
+CPU 0 cumulative IPC: 2.531 instructions: 5850000 cycles: 2311686 time_ps: 784044500
 CPU 0 Branch Prediction Accuracy: 99.17% MPKI: 1.767 Average ROB Occupancy at Mispredict: 20.49
 Branch type MPKI
 BRANCH_DIRECT_JUMP: 0.00359
@@ -40,11 +40,11 @@ cpu0->LLC WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_
 cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
 cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
 cpu0->LLC AVERAGE MISS LATENCY: 129.8 cycles
-cpu0->cpu0_L1D TOTAL        ACCESS:     968570 HIT:     916424 MISS:      52146 MISS_MERGE:       6243
+cpu0->cpu0_L1D TOTAL        ACCESS:     968570 HIT:     916427 MISS:      52143 MISS_MERGE:       6240
 cpu0->cpu0_L1D LOAD         ACCESS:     719372 HIT:     718820 MISS:        552 MISS_MERGE:        203
 cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
 cpu0->cpu0_L1D PREFETCH     ACCESS:      32059 HIT:          0 MISS:      32059 MISS_MERGE:          0
-cpu0->cpu0_L1D WRITE        ACCESS:     217139 HIT:     197604 MISS:      19535 MISS_MERGE:       6040
+cpu0->cpu0_L1D WRITE        ACCESS:     217139 HIT:     197607 MISS:      19532 MISS_MERGE:       6037
 cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
 cpu0->cpu0_L1D PREFETCH REQUESTED:      32059 ISSUED:      32059 USEFUL:      31979 USELESS:         81
 cpu0->cpu0_L1D AVERAGE MISS LATENCY: 13.67 cycles
@@ -55,7 +55,7 @@ cpu0->cpu0_L1I PREFETCH     ACCESS:      49144 HIT:      49132 MISS:         12 
 cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
 cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
 cpu0->cpu0_L1I PREFETCH REQUESTED:      54915 ISSUED:      49144 USEFUL:          7 USELESS:          2
-cpu0->cpu0_L1I AVERAGE MISS LATENCY: 155.5 cycles
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: 155.3 cycles
 cpu0->cpu0_L2C TOTAL        ACCESS:      59791 HIT:      59058 MISS:        733 MISS_MERGE:          0
 cpu0->cpu0_L2C LOAD         ACCESS:        355 HIT:        349 MISS:          6 MISS_MERGE:          0
 cpu0->cpu0_L2C RFO          ACCESS:      13495 HIT:      12775 MISS:        720 MISS_MERGE:          0
@@ -73,7 +73,7 @@ Channel 0 RQ ROW_BUFFER_HIT:        536
 Channel 0 WQ ROW_BUFFER_HIT:          0
   ROW_BUFFER_MISS:          0
   FULL:          0
-Channel 0 REFRESHES ISSUED:        259
+Channel 0 REFRESHES ISSUED:        261
 [knobbed cpu0_L1D] region 0 (default) [0,0xffffffffffffffff) accesses=719372 misses=552 final level=1 (distance=1 degree=2) changes=0 | issued=32059 lower=0 useful=31903 (timely=31903 late=0 lower=0) unused_evicted=155 early_hurtful=36 | accuracy=0.995 coverage=0.983 timeliness=1.000
 [knobbed cpu0_L1D] region switches: 0 (threshold=4 consecutive accesses)
 [knobbed cpu0_L1D] markov table: 1178 of 65536 entries used
