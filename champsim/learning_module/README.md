@@ -87,9 +87,22 @@ Entangling + EDP IPC-window prototype. The duel build uses
 | **Instruction cache (L1I): Next-N-Line (NNL)** | `icachemisstraces/c_{seq,mixed,jump,random}_{16,64,256,1024}.champsim.xz` | Code walks with different footprints and call orders. Use the 64, 256, and 1024 traces to see how NNL handles instruction-cache misses. The size-16 traces are small-footprint controls. |
 | **Data cache (L1D): Entangling Data Prefetcher (EDP)** | Pfbench traces such as `stream_fwd`, `stride_alt_4_8`, `gather_hw`, `phase`, and `fill_*`. The `k_ptrchase`, `k_reduce`, and `k_stencil` kernel traces give additional data access patterns. | Streaming, changing strides, indirect accesses, phase changes, and where prefetched data should fill. The data-heavy `marathon` scenarios in [Pfbench](../../benchmarks/pfbench/README.md#long-scenarios-for-online-learners) also exercise the learner over longer runs. |
 
+The [full hardware-only sweep CSV](hardware-only-prefetcher-tuning-results/results.csv)
+contains 4,235 completed runs across 16 instruction-cache traces, 58 Pfbench
+traces, and 3 kernel traces. It includes run modes, instruction and cycle
+counts, and IPC. The mixed-trace CSVs below come from separate runs.
+
+Geometric-mean IPC change versus fixed defaults in the full sweep:
+
+| Trace pack | NNL degree + distance | EDP cap | EDP fill | EDP cap + fill | Both learners |
+|---|---:|---:|---:|---:|---:|
+| Instruction cache (16) | +8.51% | -0.03% | +0.01% | +0.01% | +8.55% |
+| Pfbench (58) | -0.01% | -0.05% | -0.07% | -0.11% | -0.17% |
+| Kernels (3) | -0.03% | -0.19% | -0.02% | -0.07% | -0.03% |
+
 ### Instruction-cache results
 
-The NNL sweep completed 352 runs with [the dual-prefetcher config](../champsim_config_duel.json)
+The focused NNL comparison covers 352 configurations with [the dual-prefetcher config](../champsim_config_duel.json)
 and EDP held at its defaults. Each of the 16 traces ran with 100,000 warmup
 instructions and a target of 1 million measured instructions. We tested NNL
 off, online learning, and all 20 combinations of degrees 1, 2, 4, 8, and 16
@@ -128,6 +141,23 @@ IPC changes below are relative to default NNL.
 For commands and the EDP cap and fill learning modes, see the
 [set-dueling guide](../SET_DUELING.md).
 
+#### NNL phase change
+
+Concatenate `c_seq_1024.champsim.xz` and `c_random_1024.champsim.xz` using
+[concat_traces.py](../hardware_experiments/concat_traces.py). The random phase
+starts at trace instruction 2,566,935 (zero-based). Both runs used a 100,000
+instruction warmup and measured 7.1 million instructions.
+
+| NNL mode | IPC | L1I load misses |
+|---|---:|---:|
+| Fixed degree 1 / distance 1 | 0.942 | 554,395 |
+| Online degree + distance | 1.088 | 280,003 |
+
+Online tuning gained **15.56% IPC** and cut L1I load misses by **49.49%**.
+The learner confirmed degree 8 / distance 4 during the sequential phase,
+then confirmed degree 8 / distance 2 after the switch to random accesses.
+[Run CSV](hardware-only-prefetcher-tuning-results/nnl-phase-change-results.csv)
+
 ### Data-cache results
 
 EDP alternates a cap duel scored by leader-set demand misses with a fill trial
@@ -135,6 +165,23 @@ scored by whole-cache time per retired instruction. Fill holds the confirmed cap
 fixed and compares two 50,000-instruction windows. A prefetch that crosses
 set groups is governed by the destination set's configuration. See
 [SET_DUELING.md](../SET_DUELING.md) for the other duel controls.
+
+Across the 58 Pfbench traces, turning EDP off lowered geometric-mean IPC by
+**13.2%** with NNL fixed at its default. Online EDP tuning was within **0.11%**
+of default IPC in the geometric mean for all three learning modes. Individual
+traces varied:
+
+| Pfbench trace | EDP off | Cap learning | Fill learning | Cap + fill learning |
+|---|---:|---:|---:|---:|
+| `stream_fwd` | -69.23% | -1.06% | +0.70% | -2.05% |
+| `stream_rev` | -73.62% | +1.82% | -2.63% | -1.74% |
+| `stride_alt_4_8` | +19.35% | +3.87% | -0.17% | +2.16% |
+| `stride_zigzag_4_2` | -51.23% | -3.05% | +0.39% | -2.94% |
+| `fill_no_oneshot` | -27.79% | +0.81% | +0.08% | +0.68% |
+
+Percentages are IPC changes versus fixed defaults with both prefetchers on.
+On the three kernel traces, each EDP learning mode was within 0.2% of fixed
+defaults in the geometric mean.
 
 Reference run: `stream_fwd` followed by four copies of `stride_alt_4_8`,
 joined with [concat_traces.py](../hardware_experiments/concat_traces.py).
@@ -153,6 +200,57 @@ The phase boundary is at 464,141 trace instructions before subtracting warm-up.
 This trace has very few instruction-cache misses after warm-up, so
 Next-N-Line barely changes IPC. Use a trace with more instruction-cache
 misses to test Next-N-Line.
+
+### Mixed instruction and data traces
+
+Each phase uses 2 million records, starting at the beginning of its source
+trace and looping short inputs within the phase. Both runs warm up for one
+full round and measure the remaining rounds, stopping 10,000 instructions
+before the end of the trace. Defaults are NNL degree 1 / distance
+1 and EDP cap 16 / fill 50%. In single-learner runs, the other prefetcher stays
+on at its defaults.
+
+| Trace | Phase mix per round | Warmup | Measurement target | Data |
+|---|---|---:|---:|---|
+| Balanced | 2 instruction, 2 data | 8M | 23.99M | [IPC CSV](hardware-only-prefetcher-tuning-results/mixed-balanced-results.csv), [phase CSV](hardware-only-prefetcher-tuning-results/mixed-balanced-phases.csv) |
+| Data-heavy | 2 instruction, 6 data | 16M | 31.99M | [IPC CSV](hardware-only-prefetcher-tuning-results/mixed-data-heavy-results.csv), [phase CSV](hardware-only-prefetcher-tuning-results/mixed-data-heavy-phases.csv) |
+
+| Mode | Balanced IPC | vs. defaults | Data-heavy IPC | vs. defaults |
+|---|---:|---:|---:|---:|
+| Both prefetchers off | | | 1.121 | -27.05% |
+| Fixed NNL only | | | 1.237 | -19.54% |
+| Fixed EDP only | | | 1.365 | -11.19% |
+| Both fixed at defaults | 1.250 | 0.00% | 1.537 | 0.00% |
+| NNL learning | 1.632 | +30.54% | 1.811 | +17.80% |
+| EDP cap learning | | | 1.568 | +2.00% |
+| EDP fill learning | | | 1.550 | +0.87% |
+| EDP cap + fill learning | 1.256 | +0.44% | 1.561 | +1.59% |
+| Both learning | 1.600 | +27.96% | 1.816 | +18.12% |
+
+NNL learning gave the largest single-prefetcher gain on both mixes. NNL
+learning alone had the highest IPC on the balanced trace. Learning both had
+the highest IPC on the data-heavy trace, about 0.28% ahead of NNL learning
+alone and 61.92% ahead of disabling both prefetchers.
+
+To regenerate either mixed trace, run the builder from the repo root with the original
+`icachemisstraces` and `Pfbench_traces` folders under `TRACE_ROOT`. The phase
+CSV gives the input filename and instruction boundaries for every phase.
+Allow 3.07 GB for the raw data-heavy trace or 2.05 GB for the balanced trace.
+Set `MIX=balanced` to build the balanced trace.
+
+```sh
+TRACE_ROOT="$HOME/Downloads"
+MIX=data-heavy
+RESULTS=champsim/learning_module/hardware-only-prefetcher-tuning-results
+python3 champsim/hardware_experiments/build_mixed_trace.py \
+  "$RESULTS/mixed-${MIX}-phases.csv" "$TRACE_ROOT" "/tmp/mixed-${MIX}.champsimtrace"
+```
+
+Use the run modes above with `DUEL_SCORE=misses`, `DUEL_KNOBS_L1I=0,1` and
+`DUEL_KNOBS_L1D=1` for the data-heavy run. Pass
+`--warmup-instructions 16000000 --simulation-instructions 31990000`.
+For a baseline with a prefetcher off, use `NNL_DEGREE=0` or `EDP_ENABLED=0`
+with learning disabled.
 
 ### Final comparisons
 
