@@ -1,0 +1,101 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 35765
+Simulation Instructions: 320866
+Number of CPUs: 1
+Page size: 4096
+
+[set_duel cpu0_L1D] mode learn: start enabled=1 max_requests=16 l1_fill=50, 1 candidate(s), 8 leader sets each, score misses, epoch 8192 accesses, min evidence 64 misses, margin 0.02; global knobs stay at the start
+EDP Max Conf: 16 Conf to L1D: 7 Conf to L2: 5
+EDP Num Deltas: 16 Max. Stride: 128
+EDP Masks IP_Tag: 3fff Cycle: ffff Addr: fff
+EDP Sizes Instruction History: 32
+EDP Way Data History: 32 Set Data History: 32
+EDP Entangling Table Inner: 4 Entangling Set: 1 Entangling Ways: 64
+EDP Last Addr Table Set: 1 Last Addr Table Way: 32
+EDP Delta Table Size: 1 Ways: 512
+cpu0_L1I next_n_line: degree 1 distance 1
+[set_duel cpu0_L1I] mode learn: start degree=1 distance=1, 1 candidate(s), 8 leader sets each, score misses, epoch 8192 accesses, min evidence 64 misses, margin 0.02; global knobs stay at the start
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
+Warmup finished CPU 0 instructions: 35768 cycles: 8987 cumulative IPC: 3.98 (Simulation time: 00 hr 00 min 00 sec)
+Warmup complete CPU 0 instructions: 35768 cycles: 8987 cumulative IPC: 3.98 (Simulation time: 00 hr 00 min 00 sec)
+[edp cap+fill] retired=235774 fill turn enabled=1 max_requests=16 l1_fill=50 reason=cap budget expired
+[edp fill] retired=335775 baseline=50 candidate=0 accepted=false
+[edp cap+fill] retired=335775 cap turn enabled=1 max_requests=16 l1_fill=50
+Simulation finished CPU 0 instructions: 320866 cycles: 93080 cumulative IPC: 3.447 (Simulation time: 00 hr 00 min 00 sec)
+CPU 0 DVFS transitions: 0 time_at_period_ps: 500=46540000
+Simulation complete CPU 0 instructions: 320866 cycles: 93080 cumulative IPC: 3.447 (Simulation time: 00 hr 00 min 00 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /Users/aayushisingh/Downloads/Pfbench_traces/late_w8.champsimtrace
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 3.447 instructions: 320866 cycles: 93080 time_ps: 46540000
+CPU 0 Branch Prediction Accuracy: -% MPKI: 0 Average ROB Occupancy at Mispredict: -
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 0
+BRANCH_DIRECT_CALL: 0
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 0
+
+cpu0->LLC TOTAL        ACCESS:       7477 HIT:         10 MISS:       7467 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:          7 HIT:          0 MISS:          7 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:       7460 HIT:          0 MISS:       7460 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:         10 HIT:         10 MISS:          0 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 64.14 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:      14928 HIT:       2756 MISS:      12172 MISS_MERGE:         10
+cpu0->cpu0_L1D LOAD         ACCESS:       7461 HIT:       2755 MISS:       4706 MISS_MERGE:          8
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:       7467 HIT:          1 MISS:       7466 MISS_MERGE:          2
+cpu0->cpu0_L1D WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:       7467 ISSUED:       7467 USEFUL:       2763 USELESS:          0
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 7.038 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:      90114 HIT:      90114 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I LOAD         ACCESS:      45057 HIT:      45057 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:      45057 HIT:      45057 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:      45057 ISSUED:      45057 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:      12162 HIT:       4671 MISS:       7491 MISS_MERGE:         24
+cpu0->cpu0_L2C LOAD         ACCESS:       4698 HIT:       4667 MISS:         31 MISS_MERGE:         24
+cpu0->cpu0_L2C RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:       7464 HIT:          4 MISS:       7460 MISS_MERGE:          0
+cpu0->cpu0_L2C WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 76.58 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:       6916
+  ROW_BUFFER_MISS:        544
+  AVG DBUS CONGESTED CYCLE: 3.927
+Channel 0 WQ ROW_BUFFER_HIT:          0
+  ROW_BUFFER_MISS:          0
+  FULL:          0
+Channel 0 REFRESHES ISSUED:         16
+[set_duel cpu0_L1D] learn: 0 decisions, 0 accepted, 0 not confirmed, 0 epochs without enough evidence; final enabled=1 max_requests=16 l1_fill=50
+
+
+Entangling Berti Not_Found_Trigger: 3 Found_ | 7Trigger: 8247
+Entangling Berti Avg. Num Issues Per IP: 0
+Entangling Berti Avg. Num Entangling: 0.793799
+Entangling Berti Entangling Add: 6893 Entangling Full: 0 Entangling Merge: 25941
+Entangling Berti Avg. Issues per trigger: nan
+Entangling Berti To L1D: 0 To L2 Bc High MSHR Use: 0 To L2 Bc Low MSHR Use: 0 To L2: 0
+Entangling Berti Skip_AVG: 0
+33: 15 | 32: 2033 | 31: 2212 | 30: 2438 | 29: 2584 | 28: 2721 | 27: 2733 | 26: 2813 | 25: 2889 | 24: 3032 | 23: 3187 | 22: 3320 | 21: 3223 | 20: 3247 | 19: 3213 | 18: 4078 | 17: 5116 | 16: 5243 | 15: 5194 | 14: 5053 | 13: 4730 | 12: 4643 | 11: 4695 | 10: 4919 | 9: 5231 | 8: 5563 | 7: 5152 | 6: 4222 | 5: 3897 | 4: 3828 | 3: 3970 | 2: 4187 | 1: 2114 | 
+cpu0_L1I next_n_line final knobs: degree 1 distance 1
+[set_duel cpu0_L1I] learn: 0 decisions, 0 accepted, 0 not confirmed, 6 epochs without enough evidence; final degree=1 distance=1

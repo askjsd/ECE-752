@@ -24,6 +24,11 @@ the L1D uses the Entangling data prefetcher (EDP), both from `champsim_config_du
 
 The `_l1d` and `_l1i` variants tune that cache only and leave the other at its default.
 
+Since the merge of `main` (EDP cap + fill learning), `DUEL_LEARN` on EDP learns the request cap
+and then the L1 fill threshold (`EDP_LEARN_CAP_AND_FILL`, on by default in learn mode). The
+committed `results/` and `plots/` were produced before that merge, when the learner tuned the
+request cap only; rerun `run_report.py` to refresh the dynamic numbers.
+
 ## Per-instruction hints (simulator side)
 
 `modules/prefetcher/pc_hints.h` adds two environment variables per prefetcher:

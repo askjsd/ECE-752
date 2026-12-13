@@ -1,0 +1,94 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 8732
+Simulation Instructions: 77565
+Number of CPUs: 1
+Page size: 4096
+
+EDP Max Conf: 16 Conf to L1D: 7 Conf to L2: 5
+EDP Num Deltas: 16 Max. Stride: 128
+EDP Masks IP_Tag: 3fff Cycle: ffff Addr: fff
+EDP Sizes Instruction History: 32
+EDP Way Data History: 32 Set Data History: 32
+EDP Entangling Table Inner: 4 Entangling Set: 1 Entangling Ways: 64
+EDP Last Addr Table Set: 1 Last Addr Table Way: 32
+EDP Delta Table Size: 1 Ways: 512
+cpu0_L1I next_n_line: degree 1 distance 1
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
+Warmup finished CPU 0 instructions: 8732 cycles: 2737 cumulative IPC: 3.19 (Simulation time: 00 hr 00 min 00 sec)
+Warmup complete CPU 0 instructions: 8732 cycles: 2737 cumulative IPC: 3.19 (Simulation time: 00 hr 00 min 00 sec)
+Simulation finished CPU 0 instructions: 77568 cycles: 103217 cumulative IPC: 0.7515 (Simulation time: 00 hr 00 min 00 sec)
+CPU 0 DVFS transitions: 0 time_at_period_ps: 500=51608500
+Simulation complete CPU 0 instructions: 77568 cycles: 103217 cumulative IPC: 0.7515 (Simulation time: 00 hr 00 min 00 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /Users/aayushisingh/Downloads/Pfbench_traces/gather_sw_d64_loc0.champsimtrace
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.7515 instructions: 77568 cycles: 103217 time_ps: 51608500
+CPU 0 Branch Prediction Accuracy: -% MPKI: 0 Average ROB Occupancy at Mispredict: -
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 0
+BRANCH_DIRECT_CALL: 0
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 0
+
+cpu0->LLC TOTAL        ACCESS:       5686 HIT:        403 MISS:       5283 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:       5173 HIT:        393 MISS:       4780 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:        503 HIT:          0 MISS:        503 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:         10 HIT:         10 MISS:          0 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 94.76 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:      31596 HIT:      23083 MISS:       8513 MISS_MERGE:        289
+cpu0->cpu0_L1D LOAD         ACCESS:      31053 HIT:      23078 MISS:       7975 MISS_MERGE:        289
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:        543 HIT:          5 MISS:        538 MISS_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:        543 ISSUED:        543 USEFUL:        113 USELESS:         37
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 76.3 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:      22207 HIT:      22207 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I LOAD         ACCESS:      11103 HIT:      11103 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:      11104 HIT:      11104 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:      11103 ISSUED:      11103 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:       8232 HIT:       2555 MISS:       5677 MISS_MERGE:          1
+cpu0->cpu0_L2C LOAD         ACCESS:       7686 HIT:       2512 MISS:       5174 MISS_MERGE:          1
+cpu0->cpu0_L2C RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:        538 HIT:         35 MISS:        503 MISS_MERGE:          0
+cpu0->cpu0_L2C WRITE        ACCESS:          8 HIT:          8 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 103.5 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:       1921
+  ROW_BUFFER_MISS:       3358
+  AVG DBUS CONGESTED CYCLE: 3.806
+Channel 0 WQ ROW_BUFFER_HIT:          0
+  ROW_BUFFER_MISS:          0
+  FULL:          0
+Channel 0 REFRESHES ISSUED:         17
+
+
+Entangling Berti Not_Found_Trigger: 131 Found_ | 7Trigger: 8153
+Entangling Berti Avg. Num Issues Per IP: 0
+Entangling Berti Avg. Num Entangling: 0.0740616
+Entangling Berti Entangling Add: 3961 Entangling Full: 0 Entangling Merge: 12517
+Entangling Berti Avg. Issues per trigger: nan
+Entangling Berti To L1D: 0 To L2 Bc High MSHR Use: 0 To L2 Bc Low MSHR Use: 0 To L2: 0
+Entangling Berti Skip_AVG: 0
+-121: 19 | -128: 17 | -115: 18 | -123: 27 | 53: 16 | -46: 27 | -110: 19 | 101: 20 | -117: 12 | 111: 16 | -6: 12 | 93: 15 | 126: 15 | -62: 24 | 37: 18 | -119: 18 | 102: 29 | 82: 15 | -17: 23 | 113: 24 | -105: 20 | -35: 18 | 64: 25 | -109: 26 | 119: 20 | -125: 18 | 39: 18 | -60: 19 | 46: 24 | -53: 18 | 68: 16 | -31: 24 | -126: 26 | 24: 111 | -75: 17 | 26: 110 | -73: 15 | 84: 35 | -15: 21 | 6: 399 | -93: 19 | 91: 13 | -8: 16 | 80: 20 | -19: 13 | 7: 407 | -92: 15 | 30: 58 | -69: 21 | 127: 20 | -120: 15 | 2: 423 | -97: 30 | 16: 366 | -83: 20 | 25: 117 | -74: 24 | -124: 19 | -100: 19 | 20: 212 | -79: 15 | -44: 30 | 55: 16 | 5: 413 | -94: 24 | -11: 16 | 88: 16 | 18: 276 | -81: 22 | 112: 11 | 108: 24 | -99: 18 | -66: 27 | 33: 16 | 71: 21 | -28: 14 | -113: 17 | 115: 16 | -7: 14 | 92: 23 | 106: 15 | 10: 381 | -89: 15 | 109: 19 | -38: 23 | 61: 24 | 95: 14 | -4: 22 | -42: 24 | 57: 22 | -33: 15 | 66: 21 | 125: 23 | -59: 26 | 40: 20 | 81: 24 | -18: 19 | 29: 63 | -70: 22 | 11: 386 | -88: 10 | 38: 17 | -61: 17 | 99: 26 | -32: 20 | 67: 21 | -37: 11 | 62: 23 | 19: 255 | -80: 18 | -34: 15 | 65: 24 | -5: 21 | 94: 15 | -101: 20 | 104: 17 | 120: 11 | 15: 352 | -84: 25 | 31: 65 | -68: 24 | 116: 15 | 121: 22 | -112: 22 | 87: 25 | -12: 25 | -50: 25 | 49: 28 | -122: 21 | 128: 18 | 122: 23 | 123: 20 | 118: 17 | -116: 13 | -118: 17 | 9: 385 | -90: 17 | -22: 18 | 77: 13 | -106: 15 | 1: 442 | -98: 19 | -30: 22 | 69: 24 | 96: 12 | -3: 18 | -41: 17 | 58: 16 | 124: 25 | 22: 166 | -77: 19 | 13: 370 | -86: 25 | -2: 17 | 97: 17 | 117: 21 | -16: 22 | 83: 32 | -13: 18 | 86: 25 | -36: 29 | 63: 18 | -103: 15 | 73: 14 | -26: 18 | -64: 16 | 35: 21 | -102: 28 | -43: 17 | 56: 14 | -25: 20 | 74: 15 | -107: 19 | -48: 21 | 51: 12 | 89: 13 | -10: 17 | 79: 21 | -20: 24 | -29: 33 | 70: 25 | 34: 20 | -65: 19 | 90: 21 | -9: 16 | -47: 18 | 52: 18 | -40: 18 | 59: 13 | -21: 23 | 78: 22 | 75: 19 | -24: 15 | 76: 16 | -23: 21 | -52: 25 | 47: 26 | -111: 24 | 14: 359 | -85: 18 | -54: 21 | 45: 19 | 72: 15 | -27: 18 | -114: 15 | -55: 20 | 44: 21 | -39: 20 | 60: 18 | 98: 21 | -1: 22 | 8: 387 | -91: 9 | -14: 18 | 85: 22 | 21: 190 | -78: 12 | 32: 63 | -67: 21 | -63: 23 | 36: 18 | -127: 22 | -71: 17 | 28: 79 | -72: 26 | 27: 98 | -87: 18 | 12: 382 | 50: 14 | -49: 27 | -76: 18 | 23: 131 | -82: 14 | 17: 364 | 114: 18 | 43: 19 | -56: 14 | 54: 20 | -45: 13 | 110: 26 | -108: 20 | 48: 24 | -51: 22 | 107: 32 | 105: 18 | -104: 22 | 103: 23 | 42: 25 | -57: 13 | -95: 24 | 4: 418 | 100: 24 | 41: 23 | -58: 28 | -96: 21 | 3: 414 | 
+cpu0_L1I next_n_line final knobs: degree 1 distance 1

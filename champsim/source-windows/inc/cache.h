@@ -154,6 +154,8 @@ public:
   channel_type* lower_level;
   channel_type* lower_translate;
 
+  // Bound to the owning core for the private L1 caches.
+  const long long* retired_instruction_counter = nullptr;
   uint32_t cpu = 0;
   std::string NAME;
   uint32_t NUM_SET, NUM_WAY, MSHR_SIZE;

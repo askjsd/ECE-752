@@ -640,7 +640,7 @@ trigger_get_deltas_and_addr_from_entangling(
     uint64_t triggerIP,
     std::array<std::array<DeltaEntry::DeltaInnerEntry, numDeltas>,
                entanglingSize> &pfRequest_Matrix,
-    uint32_t cpu, int max_requests_per_target, const edp* cache)
+    uint32_t cpu, int max_requests_per_target, const edp *cache)
 {
     // Avoid duplicate address
     std::set<uint64_t> savedPF;
@@ -707,8 +707,10 @@ trigger_get_deltas_and_addr_from_entangling(
                 const int mine = cache->duel_index_for(pfaddr);
                 bool take = false, any_left = false;
                 for (std::size_t c = 0; c < cfgs.size(); ++c) {
-                    const auto& k = cfgs[c].k;
-                    if (k.enabled && per_config[c] < static_cast<uint64_t>(k.max_requests_per_target)) {
+                    const auto &k = cfgs[c].k;
+                    if (k.enabled &&
+                        per_config[c] <
+                            static_cast<uint64_t>(k.max_requests_per_target)) {
                         ++per_config[c];
                         take |= static_cast<int>(c) == mine;
                         any_left = true;
@@ -878,23 +880,42 @@ edp::set_knobs(knobs values)
                 std::clamp(values.l1_fill_threshold_percent, 0, 100)};
 }
 
+void
+edp::enter_duel_region(uint64_t region, knobs hint)
+{
+    hint.max_requests_per_target =
+        std::clamp(hint.max_requests_per_target, 1, 16);
+    hint.l1_fill_threshold_percent =
+        std::clamp(hint.l1_fill_threshold_percent, 0, 100);
+    if (duel.enter_region(region, duel_config{hint}) && learn_cap_and_fill) {
+        fill_turn = false;
+        fill_trial_active = false;
+        fill_window_start = -1;
+        fill_candidate_index = 0;
+        cap_window_start = -1;
+    }
+}
+
 int
 edp::duel_index_for(uint64_t byte_addr) const
 {
-    return duel.index_for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}));
+    return duel.index_for_set(
+        set_duel::set_of(*intern_, champsim::address{byte_addr}));
 }
 
-const edp::knobs&
+const edp::knobs &
 edp::knobs_for(uint64_t byte_addr) const
 {
-    if (!duel.active()) {
+    if (!duel_active()) {
         return settings;
     }
-    return duel.for_set(set_duel::set_of(*intern_, champsim::address{byte_addr})).k;
+    return duel
+        .for_set(set_duel::set_of(*intern_, champsim::address{byte_addr}))
+        .k;
 }
 
 edp::duel_config
-edp::duel_config::from(const set_duel::KeyValues& kv)
+edp::duel_config::from(const set_duel::KeyValues &kv)
 {
     duel_config c;
     c.k.enabled = set_duel::get_int(kv, "enabled", 1) != 0;
@@ -909,13 +930,15 @@ edp::duel_config::from(const set_duel::KeyValues& kv)
     return c;
 }
 
-const std::vector<int>&
+const std::vector<int> &
 edp::duel_config::levels(int knob)
 {
     static const std::vector<int> enabled_levels{0, 1};
     static const std::vector<int> request_levels{1, 2, 4, 8, 16};
     static const std::vector<int> fill_levels{0, 25, 50, 75, 100};
-    return knob == 0 ? enabled_levels : knob == 1 ? request_levels : fill_levels;
+    return knob == 0   ? enabled_levels
+           : knob == 1 ? request_levels
+                       : fill_levels;
 }
 
 std::string
@@ -978,6 +1001,24 @@ edp::prefetcher_initialize()
         }
     }
     duel.init(intern_->NAME, intern_->NUM_SET, pool, duel_config{settings});
+    learn_fill = env_int("EDP_LEARN_FILL", 0) != 0;
+    learn_cap_and_fill =
+        env_int("EDP_LEARN_CAP_AND_FILL",
+                duel.mode() == set_duel::Mode::learn && settings.enabled) != 0;
+    if (learn_fill && (duel.active() || !settings.enabled ||
+                       intern_->retired_instruction_counter == nullptr)) {
+        throw std::invalid_argument(
+            "EDP_LEARN_FILL requires enabled EDP, a retirement counter, and "
+            "set dueling disabled");
+    }
+    if (learn_cap_and_fill &&
+        (learn_fill || duel.mode() != set_duel::Mode::learn ||
+         !settings.enabled ||
+         intern_->retired_instruction_counter == nullptr)) {
+        throw std::invalid_argument(
+            "EDP_LEARN_CAP_AND_FILL requires enabled EDP, DUEL_LEARN, a "
+            "retirement counter, and EDP_LEARN_FILL disabled");
+    }
     std::string _NAME = "EDP";
     // std::cout << _NAME << " BitMAP Mask: " << std::hex << bitMapEdpMask <<
     // std::dec << std::endl;
@@ -1073,10 +1114,11 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
     if (type == access_type::LOAD || type == access_type::RFO) {
         pc_stats.record(ip_, cache_hit);
     }
-    if (duel.active()) {
+    if (duel_active()) {
         if (type == access_type::LOAD || type == access_type::RFO) {
             duel.on_demand(set_duel::set_of(*intern_, addr), blockAddr,
-                           cache_hit, useful_prefetch, ip_);
+                           cache_hit, useful_prefetch, ip_,
+                           intern_->retired_instruction_counter);
         }
         trigger(this, ipTag, cycle, cpu, 16);
     } else if (settings.enabled) {
@@ -1219,10 +1261,95 @@ edp::prefetcher_final_stats()
     std::cout << std::endl;
 }
 
+bool
+edp::tune_fill_threshold()
+{
+    constexpr long long window_instructions = 50000;
+    const auto retired = *intern_->retired_instruction_counter;
+    const auto now = intern_->current_time;
+    bool completed = false;
+    if (fill_window_start < 0) {
+        fill_incumbent = settings.l1_fill_threshold_percent;
+    } else if (retired - fill_window_start < window_instructions) {
+        return false;
+    } else {
+        const auto elapsed = (now - fill_window_time) * window_instructions /
+                             (retired - fill_window_start);
+        if (fill_trial_active) {
+            const bool accepted =
+                elapsed.count() < 0.98 * fill_baseline_time.count();
+            fmt::print("[edp fill] retired={} baseline={} candidate={} "
+                       "accepted={}\n",
+                       retired, fill_incumbent,
+                       settings.l1_fill_threshold_percent, accepted);
+            if (accepted) {
+                fill_incumbent = settings.l1_fill_threshold_percent;
+            }
+            settings.l1_fill_threshold_percent = fill_incumbent;
+            completed = true;
+        } else {
+            const auto &levels = duel_config::levels(2);
+            fill_baseline_time = elapsed;
+            if (levels[fill_candidate_index] == fill_incumbent) {
+                fill_candidate_index =
+                    (fill_candidate_index + 1) % levels.size();
+            }
+            settings.l1_fill_threshold_percent = levels[fill_candidate_index];
+            fill_candidate_index = (fill_candidate_index + 1) % levels.size();
+        }
+        fill_trial_active = !fill_trial_active;
+    }
+    fill_window_start = retired;
+    fill_window_time = now;
+    return completed;
+}
+
+void
+edp::tune_cap_and_fill()
+{
+    constexpr long long cap_budget_instructions = 200000;
+    const auto retired = *intern_->retired_instruction_counter;
+    if (fill_turn) {
+        if (tune_fill_threshold()) {
+            duel.restart_learning(duel_config{settings});
+            cap_window_start = retired;
+            cap_trials_at_start = duel.completed_trials();
+            fill_turn = false;
+            fmt::print("[edp cap+fill] retired={} cap turn {}\n", retired,
+                       duel.confirmed_config().str());
+        }
+        return;
+    }
+    if (cap_window_start < 0) {
+        duel.restart_learning(duel.confirmed_config());
+        cap_window_start = retired;
+        cap_trials_at_start = duel.completed_trials();
+        return;
+    }
+    const bool completed = duel.completed_trials() != cap_trials_at_start;
+    if (!completed && retired - cap_window_start < cap_budget_instructions) {
+        return;
+    }
+    settings = duel.confirmed_config().k;
+    fill_turn = true;
+    fill_window_start = -1;
+    fmt::print("[edp cap+fill] retired={} fill turn {} reason={}\n", retired,
+               duel.confirmed_config().str(),
+               completed ? "cap trial complete" : "cap budget expired");
+    tune_fill_threshold();
+}
+
 void
 edp::prefetcher_cycle_operate()
 {
-    if (!settings.enabled && !duel.active() && !has_hints()) {
+    if (!intern_->warmup) {
+        if (learn_cap_and_fill) {
+            tune_cap_and_fill();
+        } else if (learn_fill) {
+            tune_fill_threshold();
+        }
+    }
+    if (!settings.enabled && !duel_active() && !has_hints()) {
         return;
     }
 
@@ -1234,7 +1361,8 @@ edp::prefetcher_cycle_operate()
         intern_->current_time.time_since_epoch() / intern_->clock_period;
     const auto cpu = intern_->cpu;
     const double mshr_percent = intern_->get_mshr_occupancy_ratio() * 100;
-    bool l1_queue = true; // the first queue below goes to L1D, the second to L2
+    bool l1_queue =
+        true; // the first queue below goes to L1D, the second to L2
 
     int insert = rq_occupancy;
     if ((occupancy + rq_occupancy) < (int)intern_->MAX_TAG) {
@@ -1275,7 +1403,7 @@ edp::prefetcher_cycle_operate()
 
                     // Only add if the block will return
                     uint64_t pfBlock = vpq.front() >> LOG2_BLOCK_SIZE;
-                    if (duel.active()) {
+                    if (duel_active()) {
                         duel.on_prefetch(
                             set_duel::set_of(*intern_,
                                              champsim::address{vpq.front()}),

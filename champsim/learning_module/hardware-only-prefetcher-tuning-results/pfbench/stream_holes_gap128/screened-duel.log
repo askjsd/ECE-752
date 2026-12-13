@@ -1,0 +1,114 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 100000
+Simulation Instructions: 1000000
+Number of CPUs: 1
+Page size: 4096
+
+[set_duel cpu0_L1D] mode duel with 4 configs, 4 leader sets each, epoch 8192 accesses, history 512 blocks
+[set_duel cpu0_L1D]   config 0: enabled=1 max_requests=8 l1_fill=100
+[set_duel cpu0_L1D]   config 1: enabled=1 max_requests=8 l1_fill=50
+[set_duel cpu0_L1D]   config 2: enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D]   config 3: enabled=1 max_requests=4 l1_fill=100
+EDP Max Conf: 16 Conf to L1D: 7 Conf to L2: 5
+EDP Num Deltas: 16 Max. Stride: 128
+EDP Masks IP_Tag: 3fff Cycle: ffff Addr: fff
+EDP Sizes Instruction History: 32
+EDP Way Data History: 32 Set Data History: 32
+EDP Entangling Table Inner: 4 Entangling Set: 1 Entangling Ways: 64
+EDP Last Addr Table Set: 1 Last Addr Table Way: 32
+EDP Delta Table Size: 1 Ways: 512
+cpu0_L1I next_n_line: degree 1 distance 1
+[set_duel cpu0_L1I] mode duel with 4 configs, 4 leader sets each, epoch 8192 accesses, history 512 blocks
+[set_duel cpu0_L1I]   config 0: degree=0 distance=1
+[set_duel cpu0_L1I]   config 1: degree=1 distance=1
+[set_duel cpu0_L1I]   config 2: degree=1 distance=2
+[set_duel cpu0_L1I]   config 3: degree=2 distance=2
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
+Warmup finished CPU 0 instructions: 100000 cycles: 25046 cumulative IPC: 3.993 (Simulation time: 00 hr 00 min 00 sec)
+Warmup complete CPU 0 instructions: 100000 cycles: 25046 cumulative IPC: 3.993 (Simulation time: 00 hr 00 min 00 sec)
+Simulation finished CPU 0 instructions: 1000002 cycles: 536018 cumulative IPC: 1.866 (Simulation time: 00 hr 00 min 03 sec)
+CPU 0 DVFS transitions: 0 time_at_period_ps: 500=268009000
+Simulation complete CPU 0 instructions: 1000002 cycles: 536018 cumulative IPC: 1.866 (Simulation time: 00 hr 00 min 03 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /Users/aayushisingh/Downloads/Pfbench_traces/stream_holes_gap128.champsimtrace
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 1.866 instructions: 1000002 cycles: 536018 time_ps: 268009000
+CPU 0 Branch Prediction Accuracy: -% MPKI: 0 Average ROB Occupancy at Mispredict: -
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 0
+BRANCH_DIRECT_CALL: 0
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 0
+
+cpu0->LLC TOTAL        ACCESS:      34840 HIT:      30221 MISS:       4619 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:      34504 HIT:      30209 MISS:       4295 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:        331 HIT:          7 MISS:        324 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:          5 HIT:          5 MISS:          0 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 83.5 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:      88561 HIT:      46700 MISS:      41861 MISS_MERGE:          0
+cpu0->cpu0_L1D LOAD         ACCESS:      87494 HIT:      46318 MISS:      41176 MISS_MERGE:          0
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:        745 HIT:         60 MISS:        685 MISS_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:        322 HIT:        322 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:        745 ISSUED:        745 USEFUL:        225 USELESS:        403
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 28.22 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:     408223 HIT:     408223 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I LOAD         ACCESS:     198070 HIT:     198070 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:     210153 HIT:     210153 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:     231898 ISSUED:     210152 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:      41860 HIT:       7025 MISS:      34835 MISS_MERGE:          0
+cpu0->cpu0_L2C LOAD         ACCESS:      41175 HIT:       6671 MISS:      34504 MISS_MERGE:          0
+cpu0->cpu0_L2C RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:        685 HIT:        354 MISS:        331 MISS_MERGE:          0
+cpu0->cpu0_L2C WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 25.52 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:       1751
+  ROW_BUFFER_MISS:       2868
+  AVG DBUS CONGESTED CYCLE: 3.555
+Channel 0 WQ ROW_BUFFER_HIT:          0
+  ROW_BUFFER_MISS:          0
+  FULL:          0
+Channel 0 REFRESHES ISSUED:         89
+[set_duel cpu0_L1D] config 3 enabled=1 max_requests=4 l1_fill=100 score=18.5 issued=21 timely=15 late=7 useless=0 redundant=0 misses=2589 accesses=2606 won_epochs=3
+[set_duel cpu0_L1D] config 1 enabled=1 max_requests=8 l1_fill=50 score=17.0 issued=20 timely=14 late=6 useless=0 redundant=0 misses=2594 accesses=2612 won_epochs=4
+[set_duel cpu0_L1D] config 0 enabled=1 max_requests=8 l1_fill=100 score=16.0 issued=20 timely=12 late=8 useless=0 redundant=0 misses=2575 accesses=44409 won_epochs=2
+[set_duel cpu0_L1D] config 2 enabled=1 max_requests=16 l1_fill=100 score=16.0 issued=23 timely=9 late=14 useless=0 redundant=0 misses=2575 accesses=2588 won_epochs=1
+[set_duel cpu0_L1D] final winner: config 1 enabled=1 max_requests=8 l1_fill=50
+
+
+Entangling Berti Not_Found_Trigger: 7 Found_ | 7Trigger: 45393
+Entangling Berti Avg. Num Issues Per IP: 0
+Entangling Berti Avg. Num Entangling: 0.48382
+Entangling Berti Entangling Add: 22220 Entangling Full: 0 Entangling Merge: 85244
+Entangling Berti Avg. Issues per trigger: nan
+Entangling Berti To L1D: 0 To L2 Bc High MSHR Use: 0 To L2 Bc Low MSHR Use: 0 To L2: 0
+Entangling Berti Skip_AVG: 0
+-119: 146 | -64: 90 | 35: 174 | -107: 153 | 117: 159 | 109: 150 | 47: 161 | -52: 134 | 101: 145 | 125: 162 | -65: 106 | 34: 180 | -124: 135 | 110: 159 | 99: 173 | 126: 128 | -127: 89 | 119: 150 | 122: 163 | -102: 160 | 6: 400 | -93: 158 | 103: 180 | 100: 137 | -57: 156 | 42: 155 | 58: 145 | -41: 139 | 73: 132 | -26: 159 | 27: 194 | -72: 187 | 128: 148 | 91: 172 | -8: 223 | 118: 148 | 1: 445 | -98: 139 | 38: 192 | -61: 129 | 102: 187 | -105: 130 | 37: 147 | -62: 72 | -106: 141 | 107: 167 | -22: 166 | 77: 156 | -2: 186 | 97: 149 | -126: 172 | 113: 165 | -109: 145 | -43: 177 | 56: 167 | 94: 152 | -5: 198 | 5: 402 | -94: 143 | 71: 149 | -28: 136 | -66: 169 | 33: 121 | 7: 411 | -92: 141 | 127: 109 | -100: 165 | 96: 171 | -3: 144 | 28: 186 | -71: 158 | -110: 141 | 114: 149 | -58: 119 | 41: 151 | -125: 164 | -115: 158 | -15: 177 | 84: 162 | 12: 353 | -87: 166 | 123: 167 | 60: 144 | -39: 136 | -77: 139 | 22: 228 | -38: 161 | 61: 96 | 78: 172 | -21: 165 | 32: 253 | -67: 160 | -24: 167 | 75: 156 | -53: 153 | 46: 170 | 25: 179 | -74: 152 | -12: 142 | 87: 143 | 26: 192 | -73: 153 | -118: 158 | 120: 171 | -1: 137 | 98: 168 | -120: 140 | -35: 178 | 64: 89 | -99: 205 | -103: 135 | 115: 157 | 108: 148 | 105: 169 | 124: 145 | -51: 152 | 48: 193 | 11: 335 | -88: 176 | -18: 165 | 81: 181 | -31: 146 | 68: 170 | -48: 133 | 51: 169 | 89: 164 | -10: 160 | -128: 175 | 93: 164 | -6: 148 | -44: 147 | 55: 159 | 23: 208 | -76: 150 | -14: 163 | 85: 141 | -122: 153 | -108: 167 | -121: 107 | 10: 328 | -89: 158 | -30: 157 | 69: 145 | -13: 182 | 86: 170 | 30: 176 | -69: 165 | -33: 165 | 66: 179 | -116: 137 | -111: 181 | -50: 193 | 49: 169 | -113: 132 | -54: 152 | 45: 146 | 3: 392 | -96: 199 | -37: 152 | 62: 163 | -112: 174 | 29: 210 | -70: 184 | -11: 141 | 88: 172 | -19: 148 | 80: 199 | 2: 422 | -97: 203 | -29: 170 | 70: 157 | -27: 112 | 72: 158 | -78: 146 | 21: 234 | 59: 157 | -40: 148 | -16: 182 | 83: 128 | -114: 157 | -55: 153 | 44: 147 | 82: 144 | -17: 148 | -123: 146 | -60: 155 | 39: 185 | -23: 138 | 76: 154 | 17: 313 | -82: 182 | 36: 151 | -63: 105 | -101: 157 | -42: 153 | 57: 138 | 95: 191 | -4: 157 | 8: 439 | -91: 131 | -32: 242 | 67: 149 | 31: 179 | -68: 179 | -9: 159 | 90: 176 | -56: 189 | 43: 135 | -80: 126 | 19: 298 | 116: 179 | -104: 170 | -45: 174 | 54: 162 | 92: 151 | -7: 160 | -81: 137 | 18: 309 | 20: 213 | -79: 176 | -20: 128 | 79: 186 | 52: 179 | -47: 162 | -85: 164 | 14: 340 | 111: 148 | -83: 163 | 16: 312 | 112: 134 | 53: 168 | -46: 155 | -84: 134 | 15: 329 | -86: 167 | 13: 338 | 50: 130 | -49: 123 | 106: 139 | -90: 135 | 9: 370 | 104: 153 | -75: 150 | 24: 195 | 121: 112 | -25: 175 | 74: 160 | 65: 138 | -34: 140 | 4: 415 | -95: 206 | 63: 138 | -36: 160 | -117: 163 | 40: 175 | -59: 141 | 
+cpu0_L1I next_n_line final knobs: degree 1 distance 1
+[set_duel cpu0_L1I] config 0 degree=0 distance=1 score=0.0 issued=0 timely=0 late=0 useless=0 redundant=0 misses=0 accesses=44787 won_epochs=0
+[set_duel cpu0_L1I] config 1 degree=1 distance=1 score=0.0 issued=0 timely=0 late=0 useless=0 redundant=0 misses=0 accesses=0 won_epochs=0
+[set_duel cpu0_L1I] config 2 degree=1 distance=2 score=0.0 issued=0 timely=0 late=0 useless=0 redundant=0 misses=0 accesses=0 won_epochs=24
+[set_duel cpu0_L1I] config 3 degree=2 distance=2 score=0.0 issued=0 timely=0 late=0 useless=0 redundant=0 misses=0 accesses=0 won_epochs=0
+[set_duel cpu0_L1I] final winner: config 2 degree=1 distance=2
