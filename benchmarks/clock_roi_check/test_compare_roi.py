@@ -1,6 +1,6 @@
 import unittest
 
-from compare_roi import compare, parse
+from compare_roi import compare, compare_clock, parse
 
 
 def sample(*, cycles=10, time=5000, buckets="500=5000", instructions=20, warm=4, sim=20, trace="t.gz"):
@@ -55,6 +55,21 @@ class BenchmarkChecks(unittest.TestCase):
     def test_rejects_truncated_roi(self):
         with self.assertRaisesRegex(ValueError, "incomplete ROI"):
             parse(sample(instructions=19))
+
+    def test_clock_gate_requires_a_switch(self):
+        fixed = parse(sample(), include_clock=True)
+        requested_only = parse(sample(time=3500, buckets="250=2500 500=1000"), include_clock=True)
+        with self.assertRaisesRegex(ValueError, "must switch"):
+            compare_clock(fixed, requested_only)
+        switched = sample(time=3500, buckets="250=2500 500=1000").replace(
+            "transitions: 0 time_at_period_ps: 250", "transitions: 1 time_at_period_ps: 250")
+        result = compare_clock(fixed, parse(switched, include_clock=True))
+        self.assertAlmostEqual(result["elapsed_time_reduction_pct"], 30)
+
+    def test_clock_gate_rejects_different_actual_retirement(self):
+        fixed = parse(sample(), include_clock=True)
+        with self.assertRaisesRegex(ValueError, "different actual ROI"):
+            compare_clock(fixed, parse(sample(instructions=21), include_clock=True))
 
 
 if __name__ == "__main__":

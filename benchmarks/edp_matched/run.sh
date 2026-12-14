@@ -7,6 +7,7 @@ case ${1:-verify} in
    cd "$root"
    sha256sum -c --quiet SHA256SUMS
    python3 bench.py verify
+   python3 verify_restart.py
    ;;
  build)
    : "${DEPS:?point DEPS at the prepared vcpkg_installed directory}"
@@ -34,5 +35,10 @@ case ${1:-verify} in
    export LD_LIBRARY_PATH="$(realpath "$2")/build/vcpkg_installed/x64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
    python3 "$root/bench.py" "$1" "$2" "${3:?new destination required}"
    ;;
- *) echo 'Usage: bash run.sh verify | build NEWBUILD | gate|replay|fresh|dvfs BUILD NEWOUTPUT' >&2; exit 2;;
+ restart)
+   export LD_LIBRARY_PATH="$(realpath "$2")/build/vcpkg_installed/x64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+   shift
+   python3 "$root/restart.py" "$@"
+   ;;
+ *) echo 'Usage: bash run.sh verify | build NEWBUILD | gate|replay|fresh|dvfs|restart BUILD NEWOUTPUT' >&2; exit 2;;
 esac

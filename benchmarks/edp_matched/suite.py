@@ -56,16 +56,18 @@ def check_clock(raw, r, scheduled):
         raise ValueError('fixed-clock reference mismatch')
     return int(count)
 
-def sim(k,mode,n,cap=16,fill=50,binary='upstream',scheduled=False):
-    learn=mode in ['runtime','combined']
+def sim(k,mode,n,cap=16,fill=50,binary='upstream',scheduled=False,*,case=None,region_map=None):
+    learn=mode in ['runtime','combined','default-restart','hinted-restart']
     split='train' if mode=='train' else 'test'
-    name=f'{binary}-{k}-{mode}-{n}-{cap}-{fill}'
+    case=case or k
+    name=f'{binary}-{case}-{mode}-{n}-{cap}-{fill}'
     env=dict(PATH=os.environ['PATH'],LD_LIBRARY_PATH=os.getenv('LD_LIBRARY_PATH',''),LC_ALL='C',EDP_ENABLED='1',DUEL_KNOBS_L1D='1',DUEL_SCORE='misses',DUEL_VERBOSE='1',EDP_LEARN_FILL='0',EDP_MAX_REQUESTS_PER_TARGET=str(cap),EDP_L1_FILL_THRESHOLD_PERCENT=str(fill),NNL_DEGREE='1',NNL_DISTANCE='1',DUEL_LEARN='L1D' if learn else '0',EDP_LEARN_CAP_AND_FILL=str(int(learn)))
-    if mode in ['static','combined']:env['EDP_REGION_MAP']='test.map'
+    if region_map is not None:env['EDP_REGION_MAP']=str(region_map)
+    elif mode in ['static','combined']:env['EDP_REGION_MAP']='test.map'
     if scheduled:
         assert n==600000 and mode!='train'
         env.update(CLOCK_ENV)
-    args=['./'+binary,'--warmup-instructions','2048','--simulation-instructions',str(n),split+'-'+k+'.champsim']
+    args=['./'+binary,'--warmup-instructions','2048','--simulation-instructions',str(n),split+'-'+case+'.champsim']
     path=P('logs/'+name+'.log')
     if not path.exists():
         path.with_suffix('.json').write_text(json.dumps([args,{k:v for k,v in env.items() if 'PATH' not in k}]))
@@ -82,7 +84,6 @@ def train():
     P('logs').mkdir(exist_ok=True)
     compile_pf()
     table('train.csv',sum(many(training,[(k,) for k in kernels],3),[]))
-if __name__=='__main__' and sys.argv[1]=='train':train()
 
 
 def choose():
@@ -123,7 +124,6 @@ def acquire(k):
 def prepare():
     compile_hints()
     table('upstream.csv',sum(many(acquire,[(k,) for k in kernels],3),[]))
-if __name__=='__main__' and sys.argv[1]=='prepare':prepare()
 
 
 marks=[25000,50000,100000,200000,300000,400000,500000,600000]
@@ -174,4 +174,6 @@ def matrix(scheduled=False):
     gate()
     rows=many(testcell,[(k,m,600000,scheduled) for k in kernels for m in ('runtime','combined','fixed','static')],5)
     table('matrix.csv',rows)
-if __name__=='__main__' and sys.argv[1]=='matrix':matrix()
+
+if __name__=='__main__':
+    {'train':train,'prepare':prepare,'matrix':matrix}[sys.argv[1]]()

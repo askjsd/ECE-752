@@ -37,6 +37,66 @@ The six upstream controls matched their prototype counterparts exactly in instru
 
 The [clock check](../clock_roi_check) is a separate experiment. The original runs in results/ used a 500 ps clock with zero transitions. The paired frequency experiment is in dvfs-results/. IPC is retired instructions divided by cycles. Time is ChampSim ROI time_ps, independent of host runtime.
 
+## Same-entry restart control
+
+The fixed-clock tests below recover the six pairs from the earlier testing patch fc0bed0. The [scheduled version](#same-entry-restarts-with-dvfs) repeats them after the clock fix.
+
+Both arms now call the same learner restart on the same region-entry load.
+The default-restart arm receives 16 / 50%, and the hinted-restart arm receives
+the settings emitted from the existing training profile. Both start the
+process at 16 / 50%. The runner verifies the same trace, actual warm-up count,
+entry PC, region ID and retired instruction count at entry, and identical
+commands and environment settings apart from the region map. The two maps
+share the same address interval and differ only in cap and fill where the
+profile picked a nondefault pair. Each checkpoint uses the greatest shared
+retirement count at or below the target.
+
+| Input | Hint cap / fill | Time change near 25k | Matched retirement near 600k | Default / hinted time at final checkpoint |
+|---|---:|---:|---:|---:|
+| Gather, seed 37 | 4 / 100% | +0.77% | 599,999 | 157.5035 / 157.1880 µs |
+| Gather, seed 53 | 4 / 100% | +1.42% | 600,000 | 156.6880 / 157.5155 µs |
+| Gather, seed 101 | 4 / 100% | −0.28% | 599,998 | 157.8790 / 157.5535 µs |
+| Gather, seed 211, 16,384 data lines | 4 / 100% | +0.37% | 599,936 | 170.1580 / 170.2775 µs |
+| Stream, seed 37 | 16 / 50% | 0.00% | 599,999 | 172.6550 / 172.6550 µs |
+| Phase, seed 37 | 16 / 50% | 0.00% | 599,999 | 271.2470 / 271.2470 µs |
+
+The hint lowered final time on two of the four gather inputs by about 0.20%
+each. The other two finished 0.53% and 0.07% slower. Stream and phase tied
+at all checkpoints with identical seeds. The three additional held-out
+inputs use the same seed-11 gather profile, so the comparison covers transfer
+of one trained hint across seeds and one larger data footprint.
+
+[Matched times for all 48 checkpoints](restart-results/matched.csv) ·
+[Entry checks and trace hashes](restart-results/entries.csv) ·
+[Simulation logs, region maps and extra traces](restart-results/evidence.zip)
+
+With the built duel simulator, replay the archived inputs with
+`bash run.sh restart "$work/bin" "$work/restart"`. To include the three
+additional inputs, unpack the evidence ZIP and add
+`--extra --traces /path/to/unpacked/extra-traces`. Omit `--traces` to
+regenerate them with the same DynamoRIO and Capstone setup described below.
+
+### Same-entry restarts with DVFS
+
+The [scheduled restart experiment](restart-dvfs/matched.csv) repeats the same six fixed-clock controls with the two clock changes described [below](#controlled-clock-transitions). Each pair has an identical trace, load PC, entry retirement and warm-up. The default arm explicitly restarts with 16 / 50%. The other arm restarts with the training profile. This isolates the value of the starting settings from restarting the learner.
+
+| Input | Matched ROI retired near 600k | Default time (ps) | Hinted time (ps) | Time change |
+|---|---:|---:|---:|---:|
+| Gather 37 | 599,999 | 137,397,250 | 137,091,750 | -0.222% |
+| Gather 53 | 599,998 | 137,524,250 | 138,070,250 | +0.397% |
+| Gather 101 | 599,998 | 138,100,250 | 138,189,250 | +0.064% |
+| Gather 211, wider data | 599,990 | 150,783,500 | 151,041,750 | +0.171% |
+| Stream | 599,997 | 154,908,500 | 154,908,500 | 0.000% |
+| Phase | 599,999 | 247,861,250 | 247,861,250 | 0.000% |
+
+Under this schedule the hint reduced final time on one of four gather inputs. At the first checkpoint only seed 101 benefited. Stream and phase had identical settings across arms and tied at every checkpoint. This small set gives no consistent gain. [Entry data](restart-dvfs/entries.csv) and [scheduled logs and maps](restart-dvfs/evidence.zip) accompany the results.
+
+To reproduce both restart comparisons with the previously built simulators, use the archived traces and their original symbol addresses.
+
+    python3 -m zipfile -e restart-results/evidence.zip "$work/extra"
+    bash run.sh restart "$work/bin" "$work/restart-fixed" --extra --traces "$work/extra/extra-traces"
+    bash run.sh restart "$work/bin" "$work/restart-dvfs" --extra --traces "$work/extra/extra-traces" --dvfs
+
 ## Source audit and EDP bridge
 
 The measured baseline is [69fa9105c9f6dc3967b77556628adedb98a683ba](https://github.com/askjsd/ECE-752/tree/69fa9105c9f6dc3967b77556628adedb98a683ba). The Kewei branch predates parts of that baseline. The build extracts only the 322 inputs in [source-blobs.txt](evidence/source-blobs.txt) from local Git objects. It verifies their IDs and applies the clock fix to both builds and the EDP and timing patches only to the prototype in a new build directory. See the [software handoff contract](https://github.com/askjsd/ECE-752/blob/69fa9105c9f6dc3967b77556628adedb98a683ba/champsim/learning_module/README.md#software-handoff).
@@ -54,6 +114,7 @@ These are bounded trace-driven microbenchmarks. They do not estimate application
 Run from benchmarks/edp_matched with Python 3.11 or later. Verification checks the saved simulator outputs and does not launch new simulations.
 
     python -B bench.py verify
+    python -B verify_restart.py
 
 On Linux or WSL, the following also checks file hashes.
 
