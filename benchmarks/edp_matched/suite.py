@@ -32,12 +32,39 @@ def trace(k,split):
     out=P(name+'.champsim')
     run(['bash','trace.sh','-S','pfb_roi_begin','-W',('4500000' if train else '7000000'),'-t',str(n),'-o',out,'--','./'+split,k,'--perf=off','--seed='+('11' if train else '37'),*args],'logs/'+name+'.trace')
     assert out.stat().st_size==64*n
-def sim(k,mode,n,cap=16,fill=50,binary='upstream'):
+# Retired counts include warm-up. Force a clock change and a return to base
+# on the same unmodified trace. This is a controlled schedule, not a compiler hint.
+SCHEDULE = '102050:250,402050:500'
+CLOCK_ENV = dict(CHAMPSIM_FREQ_SCHEDULE=SCHEDULE,
+                 CHAMPSIM_DVFS_PENALTY_NS='2000',
+                 CHAMPSIM_DVFS_MIN_DWELL_NS='0')
+
+def check_clock(raw, r, scheduled):
+    phase = raw.split('=== Simulation ===')[0].rsplit('Warmup complete CPU 0', 1)[-1]
+    records = re.findall(r'^CPU 0 DVFS transitions: (\d+) time_at_period_ps: (.*)$', phase, re.M)
+    if len(records) != 1:
+        raise ValueError('missing or duplicate measured DVFS summary')
+    count, text = records[0]
+    pairs = [tuple(map(int, token.split('='))) for token in text.split()]
+    buckets = dict(pairs)
+    expected = {250, 500} if scheduled else {500}
+    if (int(count) != (2 if scheduled else 0) or set(buckets) != expected
+            or len(buckets) != len(pairs) or min(buckets.values()) <= 0
+            or sum(buckets.values()) != r['time_ps']):
+        raise ValueError('unexpected clock transitions, periods or elapsed time')
+    if not scheduled and r['time_ps'] != 500*r['cycles']:
+        raise ValueError('fixed-clock reference mismatch')
+    return int(count)
+
+def sim(k,mode,n,cap=16,fill=50,binary='upstream',scheduled=False):
     learn=mode in ['runtime','combined']
     split='train' if mode=='train' else 'test'
     name=f'{binary}-{k}-{mode}-{n}-{cap}-{fill}'
     env=dict(PATH=os.environ['PATH'],LD_LIBRARY_PATH=os.getenv('LD_LIBRARY_PATH',''),LC_ALL='C',EDP_ENABLED='1',DUEL_KNOBS_L1D='1',DUEL_SCORE='misses',DUEL_VERBOSE='1',EDP_LEARN_FILL='0',EDP_MAX_REQUESTS_PER_TARGET=str(cap),EDP_L1_FILL_THRESHOLD_PERCENT=str(fill),NNL_DEGREE='1',NNL_DISTANCE='1',DUEL_LEARN='L1D' if learn else '0',EDP_LEARN_CAP_AND_FILL=str(int(learn)))
     if mode in ['static','combined']:env['EDP_REGION_MAP']='test.map'
+    if scheduled:
+        assert n==600000 and mode!='train'
+        env.update(CLOCK_ENV)
     args=['./'+binary,'--warmup-instructions','2048','--simulation-instructions',str(n),split+'-'+k+'.champsim']
     path=P('logs/'+name+'.log')
     if not path.exists():
@@ -100,14 +127,14 @@ if __name__=='__main__' and sys.argv[1]=='prepare':prepare()
 
 
 marks=[25000,50000,100000,200000,300000,400000,500000,600000]
-def audit(r):
+def audit(r,scheduled=False):
     k,mode,n=r['kernel'],r['mode'],r['instructions_requested']
     raw=P(r['log']).read_text()
     learn=mode in ('combined','runtime')
     hinted=mode in ('static','combined')
     assert r['trace']==f'test-{k}.champsim' and r['warmup_requested']==2048
-    assert r['time_ps']==500*r['cycles'] and n<=r['instructions']<=n+3
-    assert re.findall(r'CPU 0 DVFS transitions: (\d+) time_at_period_ps: (.*)',raw)==[('0','500='+str(r['time_ps']))]
+    transitions = check_clock(raw, r, scheduled)
+    assert n<=r['instructions']<=n+3
     warm,=re.findall(r'Warmup complete CPU 0 instructions: (\d+)',raw)
     assert 2048<=int(warm)<=2051
     entries=re.findall(r'\[region\] pc=(\d+) id=(\d+) retired=(\d+) learn=(\d) enabled=(\d) cap=(\d+) fill=(\d+)',raw)
@@ -116,7 +143,7 @@ def audit(r):
     prefix=[tuple(map(int,row)) for row in re.findall(r'\[prefix\] n=(\d+) retired=(\d+) cycles=(\d+) time_ps=(\d+)',raw)]
     if r['binary']=='prototype':
         assert [x[0] for x in prefix]==[x for x in marks if x<=n]
-        assert all(a<=b<=a+3 and t==500*c for a,b,c,t in prefix)
+        assert all(a<=b<=a+3 and (250*c<=t<=500*c if scheduled else t==500*c) for a,b,c,t in prefix)
         assert prefix[-1][1:]==(r['instructions'],r['cycles'],r['time_ps'])
     else:assert not prefix
     if hinted:
@@ -132,19 +159,19 @@ def audit(r):
         if learn:assert f'region {lo} hint enabled=1 max_requests={cap} l1_fill={fill}' in raw
         r.update(seed_cap=cap,seed_fill=fill,load_pc=hex(pc),trace_load_1based=idx+1,entry_retired=ret)
     else:r.update(seed_cap='',seed_fill='',load_pc='',trace_load_1based='',entry_retired='')
-    r.update(warmup_retired=int(warm),clock_transitions=0)
+    r.update(warmup_retired=int(warm),clock_transitions=transitions)
     return prefix
-def testcell(k,m,n=600000):
-    r=sim(k,m,n,binary='prototype')
-    audit(r)
+def testcell(k,m,n=600000,scheduled=False):
+    r=sim(k,m,n,binary='prototype',scheduled=scheduled)
+    audit(r,scheduled)
     return r
 def gate():
     assert choose()['gather'] != [16,50], 'need a real non-default seed'
     checks=many(testcell,[('gather',m,25000) for m in ('static','combined')],2)
     table('gate.csv',checks)
     print('PASS non-default compiled region -> trace PC -> EDP, static and learning', flush=True)
-def matrix():
+def matrix(scheduled=False):
     gate()
-    rows=many(testcell,[(k,m) for k in kernels for m in ('runtime','combined','fixed','static')],5)
+    rows=many(testcell,[(k,m,600000,scheduled) for k in kernels for m in ('runtime','combined','fixed','static')],5)
     table('matrix.csv',rows)
 if __name__=='__main__' and sys.argv[1]=='matrix':matrix()

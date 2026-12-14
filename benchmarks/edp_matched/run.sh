@@ -14,6 +14,8 @@ case ${1:-verify} in
    mkdir "${2:?new destination required}"; cd "$2"
    python3 "$root/export_source.py" source
    cmp "$root/champsim_config_duel.json" source/champsim/champsim_config_duel.json
+   (cd source; patch -p1 <"$root/clock.patch")
+   test "$(git hash-object --no-filters source/champsim/source-linux/src/ooo_cpu.cc)" = "134e3de58d419bfb230f11dd0916cafbe8bd33c2"
    cp -R source/champsim/source-linux build
    cp -R "$deps" build/vcpkg_installed
    cp -R source/champsim/modules build/knobbed_modules
@@ -26,10 +28,11 @@ case ${1:-verify} in
    (cd build; make -j"${JOBS:-4}" CXXFLAGS=-O1)
    cp build/bin/champsim_duel prototype
    sha256sum upstream prototype
+   echo "e222c2514b8cc5bb1c51376fe4b5770b4f738f61" >clock-revision.txt
    ;;
- gate|replay|fresh)
+ gate|replay|fresh|dvfs)
    export LD_LIBRARY_PATH="$(realpath "$2")/build/vcpkg_installed/x64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
    python3 "$root/bench.py" "$1" "$2" "${3:?new destination required}"
    ;;
- *) echo 'Usage: bash run.sh verify | build NEWBUILD | gate|replay|fresh BUILD NEWOUTPUT' >&2; exit 2;;
+ *) echo 'Usage: bash run.sh verify | build NEWBUILD | gate|replay|fresh|dvfs BUILD NEWOUTPUT' >&2; exit 2;;
 esac

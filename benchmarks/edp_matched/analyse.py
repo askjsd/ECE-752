@@ -5,7 +5,7 @@ root=P(__file__).resolve().parent
 modes=['fixed','static','runtime','combined']
 def load(path):
     with open(path,newline='') as f:return list(csv.DictReader(f))
-def checkrows(path):
+def checkrows(path,scheduled=False):
     rows=load(path)
     for r in rows:
         p=P(r['log'])
@@ -14,6 +14,8 @@ def checkrows(path):
         for key,value in data.items():assert str(value)==r[key],(p,key)
         args,env=json.loads(p.with_suffix('.json').read_text())
         assert args==['./'+r['binary'],'--warmup-instructions','2048','--simulation-instructions',r['instructions_requested'],r['trace']]
+        clock = {k:v for k,v in env.items() if k.startswith('CHAMPSIM_')}
+        assert clock == (CLOCK_ENV if scheduled else {})
         learn=r['mode'] in ['runtime','combined']
         assert env['DUEL_LEARN']==('L1D' if learn else '0') and env['EDP_LEARN_CAP_AND_FILL']==str(int(learn))
         assert env['EDP_MAX_REQUESTS_PER_TARGET']==r['cap'] and env['EDP_L1_FILL_THRESHOLD_PERCENT']==r['fill']
@@ -21,15 +23,17 @@ def checkrows(path):
         assert env.get('EDP_REGION_MAP')==('test.map' if r['mode'] in ['combined','static'] else None)
         if r['mode']!='train':
             parsed={**r,**data}
-            audit(parsed)
+            audit(parsed,scheduled)
+            if 'clock_transitions' in r:
+                assert int(r['clock_transitions'])==parsed['clock_transitions']
             for key in ('seed_cap','seed_fill','load_pc','entry_retired','warmup_retired','trace_load_1based'):
                 if key in r:assert str(parsed[key])==r[key]
             assert r['cap']=='16' and r['fill']=='50'
     return rows
-def analyse():
-    rows=checkrows('matrix.csv')
+def analyse(scheduled=False):
+    rows=checkrows('matrix.csv',scheduled)
     gates=checkrows('gate.csv')
-    upstream=checkrows('upstream.csv')
+    upstream=checkrows('upstream.csv',scheduled)
     assert len(rows)==12 and len(gates)==2 and len(upstream)==6
     assert {r['mode'] for r in gates}=={'static','combined'}
     assert choose()['gather']!=[16,50]
@@ -50,7 +54,7 @@ def analyse():
             text=P(r['log']).read_text()
             times[mode]={a:{} for a in marks}
             for a,b,c,t in re.findall(r'\[boundary\] n=(\d+) retired=(\d+) cycles=(\d+) time_ps=(\d+)',text):
-                assert int(t)==500*int(c) and int(a)-512<int(b)<=int(a)
+                assert (250*int(c)<=int(t)<=500*int(c) if scheduled else int(t)==500*int(c)) and int(a)-512<int(b)<=int(a)
                 times[mode][int(a)][int(b)]=int(t)
             if mode in ('runtime','combined'):
                 moves=[]
