@@ -1,0 +1,161 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 100000
+Simulation Instructions: 2100000
+Number of CPUs: 1
+Page size: 4096
+
+[set_duel cpu0_L1D] mode learn: start enabled=1 max_requests=16 l1_fill=50, 1 candidate(s), 8 leader sets each, score misses, epoch 8192 accesses, min evidence 64 misses, margin 0.02; global knobs stay at the start
+EDP Max Conf: 16 Conf to L1D: 7 Conf to L2: 5
+EDP Num Deltas: 16 Max. Stride: 128
+EDP Masks IP_Tag: 3fff Cycle: ffff Addr: fff
+EDP Sizes Instruction History: 32
+EDP Way Data History: 32 Set Data History: 32
+EDP Entangling Table Inner: 4 Entangling Set: 1 Entangling Ways: 64
+EDP Last Addr Table Set: 1 Last Addr Table Way: 32
+EDP Delta Table Size: 1 Ways: 512
+cpu0_L1I next_n_line: degree 1 distance 1
+[set_duel cpu0_L1I] mode learn: start degree=1 distance=1, 1 candidate(s), 8 leader sets each, score misses, epoch 8192 accesses, min evidence 64 misses, margin 0.02; global knobs stay at the start
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 1600 MT/s
+[set_duel cpu0_L1I] epoch 1 retired=74826: degree=1 distance=1 misses=88 | degree=2 distance=1 misses=93 -> keep
+Warmup finished CPU 0 instructions: 100002 cycles: 31296 cumulative IPC: 3.195 (Simulation time: 00 hr 00 min 01 sec)
+Warmup complete CPU 0 instructions: 100002 cycles: 31296 cumulative IPC: 3.195 (Simulation time: 00 hr 00 min 01 sec)
+[set_duel cpu0_L1D] epoch 1 retired=181930: enabled=1 max_requests=16 l1_fill=50 misses=254 | enabled=1 max_requests=8 l1_fill=50 misses=259 -> keep
+[edp cap+fill] retired=181930 fill turn enabled=1 max_requests=16 l1_fill=50 reason=cap trial complete
+[edp fill] retired=281930 baseline=50 candidate=0 accepted=false
+[edp cap+fill] retired=281930 cap turn enabled=1 max_requests=16 l1_fill=50
+[set_duel cpu0_L1D] epoch 3 retired=443782: enabled=1 max_requests=16 l1_fill=50 misses=34 | enabled=1 max_requests=8 l1_fill=50 misses=78 -> keep
+[edp cap+fill] retired=443782 fill turn enabled=1 max_requests=16 l1_fill=50 reason=cap trial complete
+[edp fill] retired=543783 baseline=50 candidate=25 accepted=false
+[edp cap+fill] retired=543783 cap turn enabled=1 max_requests=16 l1_fill=50
+[set_duel cpu0_L1D] epoch 4 retired=607110: enabled=1 max_requests=16 l1_fill=50 misses=358 | enabled=1 max_requests=8 l1_fill=50 misses=274 -> switch
+[set_duel cpu0_L1D] epoch 5 retired=659247: enabled=1 max_requests=8 l1_fill=50 misses=937 | enabled=1 max_requests=16 l1_fill=50 misses=270 -> old setting wins back
+[edp cap+fill] retired=659247 fill turn enabled=1 max_requests=16 l1_fill=50 reason=cap trial complete
+[edp fill] retired=759247 baseline=50 candidate=75 accepted=false
+[edp cap+fill] retired=759247 cap turn enabled=1 max_requests=16 l1_fill=50
+[set_duel cpu0_L1D] epoch 6 retired=785831: enabled=1 max_requests=16 l1_fill=50 misses=463 | enabled=1 max_requests=8 l1_fill=50 misses=875 -> keep
+[edp cap+fill] retired=785831 fill turn enabled=1 max_requests=16 l1_fill=50 reason=cap trial complete
+[edp fill] retired=885831 baseline=50 candidate=100 accepted=true
+[edp cap+fill] retired=885831 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 7 retired=906311: enabled=1 max_requests=16 l1_fill=100 misses=1028 | enabled=1 max_requests=8 l1_fill=100 misses=1099 -> keep
+[edp cap+fill] retired=906311 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1006311 baseline=100 candidate=0 accepted=false
+[edp cap+fill] retired=1006311 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 8 retired=1026791: enabled=1 max_requests=16 l1_fill=100 misses=1017 | enabled=1 max_requests=8 l1_fill=100 misses=1038 -> keep
+[edp cap+fill] retired=1026791 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1126791 baseline=100 candidate=25 accepted=false
+[edp cap+fill] retired=1126791 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 9 retired=1147271: enabled=1 max_requests=16 l1_fill=100 misses=1023 | enabled=1 max_requests=8 l1_fill=100 misses=984 -> switch
+[set_duel cpu0_L1D] epoch 10 retired=1167751: enabled=1 max_requests=8 l1_fill=100 misses=1004 | enabled=1 max_requests=16 l1_fill=100 misses=1082 -> confirmed
+[edp cap+fill] retired=1167751 fill turn enabled=1 max_requests=8 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1267751 baseline=100 candidate=50 accepted=false
+[edp cap+fill] retired=1267751 cap turn enabled=1 max_requests=8 l1_fill=100
+[set_duel cpu0_L1D] epoch 11 retired=1288231: enabled=1 max_requests=8 l1_fill=100 misses=925 | enabled=1 max_requests=4 l1_fill=100 misses=1052 -> keep
+[edp cap+fill] retired=1288231 fill turn enabled=1 max_requests=8 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1388231 baseline=100 candidate=75 accepted=false
+[edp cap+fill] retired=1388231 cap turn enabled=1 max_requests=8 l1_fill=100
+[set_duel cpu0_L1D] epoch 12 retired=1408711: enabled=1 max_requests=8 l1_fill=100 misses=1030 | enabled=1 max_requests=16 l1_fill=100 misses=1071 -> keep
+[edp cap+fill] retired=1408711 fill turn enabled=1 max_requests=8 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1508711 baseline=100 candidate=0 accepted=false
+[edp cap+fill] retired=1508711 cap turn enabled=1 max_requests=8 l1_fill=100
+[set_duel cpu0_L1D] epoch 13 retired=1529191: enabled=1 max_requests=8 l1_fill=100 misses=1044 | enabled=1 max_requests=4 l1_fill=100 misses=1039 -> keep
+[edp cap+fill] retired=1529191 fill turn enabled=1 max_requests=8 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1629191 baseline=100 candidate=25 accepted=false
+[edp cap+fill] retired=1629191 cap turn enabled=1 max_requests=8 l1_fill=100
+[set_duel cpu0_L1D] epoch 14 retired=1649671: enabled=1 max_requests=8 l1_fill=100 misses=1054 | enabled=1 max_requests=16 l1_fill=100 misses=988 -> switch
+[set_duel cpu0_L1D] epoch 15 retired=1670151: enabled=1 max_requests=16 l1_fill=100 misses=1002 | enabled=1 max_requests=8 l1_fill=100 misses=1036 -> confirmed
+[edp cap+fill] retired=1670151 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1770151 baseline=100 candidate=50 accepted=false
+[edp cap+fill] retired=1770151 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 16 retired=1790631: enabled=1 max_requests=16 l1_fill=100 misses=1002 | enabled=1 max_requests=8 l1_fill=100 misses=996 -> keep
+[edp cap+fill] retired=1790631 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=1890631 baseline=100 candidate=75 accepted=false
+[edp cap+fill] retired=1890631 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 17 retired=1911111: enabled=1 max_requests=16 l1_fill=100 misses=996 | enabled=1 max_requests=8 l1_fill=100 misses=1018 -> keep
+[edp cap+fill] retired=1911111 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=2011111 baseline=100 candidate=0 accepted=false
+[edp cap+fill] retired=2011111 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 18 retired=2031591: enabled=1 max_requests=16 l1_fill=100 misses=990 | enabled=1 max_requests=8 l1_fill=100 misses=1057 -> keep
+[edp cap+fill] retired=2031591 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+[edp fill] retired=2131591 baseline=100 candidate=25 accepted=false
+[edp cap+fill] retired=2131591 cap turn enabled=1 max_requests=16 l1_fill=100
+[set_duel cpu0_L1D] epoch 19 retired=2152071: enabled=1 max_requests=16 l1_fill=100 misses=1066 | enabled=1 max_requests=8 l1_fill=100 misses=1008 -> switch
+[set_duel cpu0_L1D] epoch 20 retired=2172551: enabled=1 max_requests=8 l1_fill=100 misses=1044 | enabled=1 max_requests=16 l1_fill=100 misses=1012 -> old setting wins back
+[edp cap+fill] retired=2172551 fill turn enabled=1 max_requests=16 l1_fill=100 reason=cap trial complete
+Simulation finished CPU 0 instructions: 2100001 cycles: 8944913 cumulative IPC: 0.2348 (Simulation time: 00 hr 02 min 41 sec)
+CPU 0 DVFS transitions: 3 time_at_period_ps: 400=77442000 500=4375654000
+Simulation complete CPU 0 instructions: 2100001 cycles: 8944913 cumulative IPC: 0.2348 (Simulation time: 00 hr 02 min 41 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /root/traces/static-clock/k_ptrchase_wait.champsim.xz
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.2348 instructions: 2100001 cycles: 8944913 time_ps: 4453096000
+CPU 0 Branch Prediction Accuracy: 100% MPKI: 0.002857 Average ROB Occupancy at Mispredict: 60.17
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 0.002857
+BRANCH_DIRECT_CALL: 0
+BRANCH_INDIRECT_CALL: 0
+BRANCH_RETURN: 0
+
+cpu0->LLC TOTAL        ACCESS:     318800 HIT:     294796 MISS:      24004 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:     284076 HIT:     276511 MISS:       7565 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:      16384 HIT:          0 MISS:      16384 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:        767 HIT:        712 MISS:         55 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:      17573 HIT:      17573 MISS:          0 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 115.4 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:     698575 HIT:      86437 MISS:     612138 MISS_MERGE:     306380
+cpu0->cpu0_L1D LOAD         ACCESS:     632740 HIT:      54521 MISS:     578219 MISS_MERGE:     289996
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:       1151 HIT:          0 MISS:       1151 MISS_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:      64684 HIT:      31916 MISS:      32768 MISS_MERGE:      16384
+cpu0->cpu0_L1D TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH REQUESTED:       1151 ISSUED:       1151 USEFUL:         42 USELESS:          2
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 30.97 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:     827759 HIT:     827743 MISS:         16 MISS_MERGE:         15
+cpu0->cpu0_L1I LOAD         ACCESS:     450310 HIT:     450310 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:     377449 HIT:     377433 MISS:         16 MISS_MERGE:         15
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:     437223 ISSUED:     377448 USEFUL:          2 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:     325849 HIT:      24622 MISS:     301227 MISS_MERGE:          0
+cpu0->cpu0_L2C LOAD         ACCESS:     288223 HIT:       4147 MISS:     284076 MISS_MERGE:          0
+cpu0->cpu0_L2C RFO          ACCESS:      16384 HIT:          0 MISS:      16384 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH     ACCESS:       1152 HIT:        385 MISS:        767 MISS_MERGE:          0
+cpu0->cpu0_L2C WRITE        ACCESS:      20090 HIT:      20090 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 24.31 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:       3745
+  ROW_BUFFER_MISS:      19938
+  AVG DBUS CONGESTED CYCLE: 9.406
+Channel 0 WQ ROW_BUFFER_HIT:       2384
+  ROW_BUFFER_MISS:       6369
+  FULL:          0
+Channel 0 REFRESHES ISSUED:       1484
+[set_duel cpu0_L1D] learn: 19 decisions, 2 accepted, 2 not confirmed, 1 epochs without enough evidence; final enabled=1 max_requests=16 l1_fill=100
+
+
+Entangling Berti Not_Found_Trigger: 31 Found_ | 7Trigger: 288489
+Entangling Berti Avg. Num Issues Per IP: 0
+Entangling Berti Avg. Num Entangling: 0.177698
+Entangling Berti Entangling Add: 114861 Entangling Full: 0 Entangling Merge: 342899
+Entangling Berti Avg. Issues per trigger: -nan
+Entangling Berti To L1D: 0 To L2 Bc High MSHR Use: 0 To L2 Bc Low MSHR Use: 0 To L2: 0
+Entangling Berti Skip_AVG: 0
+112: 640 | -79: 666 | 90: 675 | -60: 605 | 106: 643 | 71: 638 | 120: 547 | -53: 674 | -15: 633 | 111: 439 | -118: 707 | 70: 579 | 59: 563 | 62: 656 | -104: 680 | -3: 730 | -77: 667 | 95: 756 | -39: 652 | 89: 649 | -27: 823 | -90: 745 | 117: 675 | 104: 731 | -10: 730 | 107: 610 | -98: 590 | -75: 913 | 122: 673 | 101: 502 | 126: 520 | 109: 655 | -23: 898 | -94: 848 | 102: 635 | 108: 671 | 128: 670 | 118: 689 | -38: 598 | 94: 556 | 125: 500 | -36: 610 | -121: 633 | 77: 692 | 60: 668 | 87: 656 | 68: 644 | -112: 625 | 119: 720 | -128: 685 | 65: 728 | -67: 707 | 78: 536 | -54: 633 | 73: 639 | -20: 778 | -86: 705 | -52: 564 | -96: 781 | -99: 658 | -102: 692 | -65: 692 | 88: 613 | -50: 724 | -8: 754 | -122: 688 | 66: 714 | -125: 533 | 64: 691 | 121: 597 | -11: 705 | 92: 626 | -43: 626 | 80: 685 | 72: 834 | 114: 737 | -13: 830 | -123: 616 | 97: 706 | -17: 734 | 113: 620 | 99: 568 | 91: 589 | -84: 678 | -25: 956 | -72: 616 | -110: 605 | 84: 542 | -45: 759 | -51: 637 | 81: 680 | 86: 496 | 69: 655 | 110: 630 | 63: 512 | 75: 576 | -70: 657 | -64: 562 | -114: 670 | -117: 707 | -46: 561 | -120: 674 | -88: 617 | -73: 614 | 103: 881 | -29: 654 | -32: 690 | 100: 729 | 105: 628 | -87: 645 | -81: 614 | -57: 536 | 85: 717 | 127: 737 | 96: 680 | 82: 599 | -101: 659 | -89: 679 | 123: 520 | -82: 736 | -76: 838 | -126: 670 | 76: 822 | 124: 561 | 116: 701 | -59: 789 | -92: 620 | -100: 414 | 98: 738 | 44: 739 | -85: 617 | -5: 764 | -14: 587 | 115: 547 | -16: 840 | -19: 619 | -12: 818 | -7: 646 | -21: 722 | 42: 585 | 41: 615 | 40: 647 | -26: 826 | 38: 563 | -91: 643 | -28: 668 | 36: 475 | -93: 672 | 1: 1676 | -1: 600 | 39: 858 | 37: 630 | -30: 729 | 34: 435 | -95: 548 | 35: 661 | 32: 745 | -97: 679 | 33: 746 | -33: 898 | 31: 642 | 13: 1675 | -116: 578 | 14: 1672 | -115: 708 | 11: 1785 | 12: 1832 | 10: 1535 | -119: 663 | 8: 1615 | 9: 1609 | 6: 1554 | 7: 1765 | 5: 1480 | -124: 589 | 16: 1417 | -113: 686 | -2: 581 | 3: 1687 | 2: 1656 | -127: 590 | -49: 735 | 15: 1595 | 17: 1642 | 19: 571 | 18: 684 | -111: 898 | 21: 710 | -108: 606 | 20: 564 | -109: 560 | 23: 693 | -106: 840 | -42: 724 | 22: 729 | -107: 648 | -40: 786 | 24: 753 | -105: 721 | 26: 576 | -103: 766 | 25: 615 | 28: 821 | 4: 1699 | 27: 833 | 30: 716 | -35: 672 | 29: 799 | -9: 664 | 49: 692 | -80: 725 | 58: 638 | -71: 744 | 51: 781 | -78: 685 | 46: 740 | -83: 675 | 47: 636 | 53: 652 | 54: 480 | 56: 675 | 43: 672 | 45: 579 | 48: 604 | 50: 620 | 52: 613 | 55: 801 | -74: 622 | 57: 750 | -68: 788 | 61: 635 | -62: 541 | 67: 751 | -48: 492 | 79: 667 | -6: 608 | -4: 570 | -69: 462 | -61: 699 | -47: 884 | 83: 650 | -66: 692 | -58: 663 | -44: 839 | -18: 894 | -24: 615 | -22: 799 | 74: 732 | -55: 655 | -63: 544 | -41: 909 | -56: 833 | 93: 625 | -37: 588 | -34: 615 | -31: 639 | 
+cpu0_L1I next_n_line final knobs: degree 1 distance 1
+[set_duel cpu0_L1I] learn: 1 decisions, 0 accepted, 0 not confirmed, 55 epochs without enough evidence; final degree=1 distance=1

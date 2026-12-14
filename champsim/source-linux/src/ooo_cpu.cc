@@ -101,7 +101,8 @@ void O3_CPU::initialize_instruction()
       std::min(FETCH_WIDTH, champsim::bandwidth::maximum_type{static_cast<long>(IFETCH_BUFFER_SIZE - std::size(IFETCH_BUFFER))})};
 
   bool stop_fetch = false;
-  while (current_time >= fetch_resume_time && instrs_to_read_this_cycle.has_remaining() && !stop_fetch && !std::empty(input_queue)) {
+  while (current_time >= fetch_resume_time && current_time >= dvfs_stall_until && instrs_to_read_this_cycle.has_remaining() && !stop_fetch
+         && !std::empty(input_queue)) {
     instrs_to_read_this_cycle.consume();
 
     stop_fetch = do_init_instruction(input_queue.front());
@@ -861,8 +862,9 @@ void O3_CPU::set_clock_period(champsim::chrono::picoseconds new_period)
     return;
   account_period_time();
   ++dvfs_transitions;
-  fetch_resume_time = std::max(fetch_resume_time, current_time) + dvfs_penalty; // PLL relock / voltage ramp
-  dvfs_stall_until = fetch_resume_time;
+  // PLL relock / voltage ramp. Kept apart from fetch_resume_time: a mispredicted branch sets that to max() and then
+  // overwrites it when it resolves, which would cancel the stall.
+  dvfs_stall_until = std::max(dvfs_stall_until, current_time) + dvfs_penalty;
   // Each latency is an exact multiple of the old period, so the ratio rescale is exact.
   auto rescale = [&](champsim::chrono::clock::duration& d) {
     d = (d / old_period) * new_period;
