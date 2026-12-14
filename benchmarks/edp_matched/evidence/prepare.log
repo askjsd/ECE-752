@@ -1,0 +1,14 @@
+gcc -c -fno-pie hints.c -o hints.o
+gcc -static -no-pie -Wl,--build-id=none driver.o pfb_common.o k_stream.o k_indirect.o k_mix.o hints.o -lm -o test
+nm -S --defined-only test
+objcopy --dump-section .edp_hint=hints.bin test extracted.elf
+readelf -x .edp_hint test
+bash trace.sh -S pfb_roi_begin -W 7000000 -t 635000 -o test-stream.champsim -- ./test stream --perf=off --seed=37 --region-lines=16384 --step-bytes=64 --passes=20
+bash trace.sh -S pfb_roi_begin -W 7000000 -t 635000 -o test-gather.champsim -- ./test gather --perf=off --seed=37 --a-lines=8192 --n=8192 --reps=32 --dist=0
+bash trace.sh -S pfb_roi_begin -W 7000000 -t 635000 -o test-phase.champsim -- ./test phase --perf=off --seed=37 --phase-accesses=2048 --phases=40 --region-lines=8192 --rand-run-lines=2
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-phase.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-stream.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-gather.champsim
+./upstream --warmup-instructions 2048 --simulation-instructions 600000 test-gather.champsim

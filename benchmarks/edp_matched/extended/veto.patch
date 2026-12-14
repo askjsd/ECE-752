@@ -1,0 +1,16 @@
+--- a/champsim/modules/prefetcher/edp/edp.cc
++++ b/champsim/modules/prefetcher/edp/edp.cc
+@@ -1292,7 +1292,12 @@
+         const auto elapsed = (now - fill_window_time) * window_instructions /
+                              (retired - fill_window_start);
+         if (fill_trial_active) {
+-            const bool accepted =
++            // Diagnostic only. Keep the first trial's execution cost but
++            // reject its result on the one-region gather replay.
++            const bool veto = std::getenv("EDP_BENCH_VETO_FIRST") && retired < 150000
++                              && fill_incumbent == 100 && settings.l1_fill_threshold_percent == 0;
++            if (veto) fmt::print("[veto] retired={} baseline=100 candidate=0\n", retired);
++            const bool accepted = !veto &&
+                 elapsed.count() < 0.98 * fill_baseline_time.count();
+             fmt::print("[edp fill] retired={} baseline={} candidate={} "
+                        "accepted={}\n",

@@ -1,0 +1,21 @@
+--- a/champsim/source-linux/src/ooo_cpu.cc
++++ b/champsim/source-linux/src/ooo_cpu.cc
+@@ -725,6 +725,18 @@
+ 
+   auto retire_count = std::distance(retire_begin, retire_end);
+   num_retired += retire_count;
++  // Observe when the Nth instruction retires, including its entire cycle.
++  // No change to retire bandwidth, termination, event timing or learning.
++  if (!warmup && retire_count > 0) {
++    for (long long mark : {25000LL, 50000LL, 100000LL, 200000LL, 300000LL, 400000LL, 500000LL, 600000LL}) {
++      if (sim_instr() > mark - 512 && sim_instr() <= mark)
++        fmt::print("[boundary] n={} retired={} cycles={} time_ps={}\n", mark, sim_instr(),
++                   static_cast<long long>(cycle_count) - sim_stats.begin_cycles, (current_time - begin_phase_time).count());
++      if (sim_instr() >= mark && sim_instr() - retire_count < mark)
++        fmt::print("[prefix] n={} retired={} cycles={} time_ps={}\n", mark, sim_instr(),
++                   static_cast<long long>(cycle_count) - sim_stats.begin_cycles, (current_time - begin_phase_time).count());
++    }
++  }
+   ROB.erase(retire_begin, retire_end);
+ 
+   return retire_count;

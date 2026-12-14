@@ -1,0 +1,50 @@
+--- a/champsim/modules/prefetcher/edp/edp.cc
++++ b/champsim/modules/prefetcher/edp/edp.cc
+@@ -1053,8 +1053,21 @@
+             if (r.lo <= ip_ && ip_ < r.hi && active != r.lo) {
+                 const knobs seed{true, r.cap, r.fill};
+                 const bool learn = duel.mode() == set_duel::Mode::learn;
+-                if (learn) enter_duel_region(r.lo, seed);
+-                else set_knobs(seed);
++                if (learn) {
++                    if (active) {
++                        const auto previous = duel.confirmed_config().k;
++                        fmt::print("[leave] id={} cap={} fill={}\n", active,
++                                   previous.max_requests_per_target, previous.l1_fill_threshold_percent);
++                    }
++                    enter_duel_region(r.lo, seed);
++                } else {
++                    set_knobs(seed);
++                    if (learn_fill) {
++                        fill_window_start = -1;
++                        fill_candidate_index = 0;
++                        fill_trial_active = false;
++                    }
++                }
+                 active = r.lo;
+                 const auto actual = learn ? duel.confirmed_config().k : get_knobs();
+                 fmt::print("[region] pc={} id={} retired={} learn={} enabled={} cap={} fill={}\n",
+--- a/champsim/modules/prefetcher/set_duel.h
++++ b/champsim/modules/prefetcher/set_duel.h
+@@ -295,6 +295,10 @@
+         }
+         const auto [entry, inserted] =
+             region_configs_.try_emplace(region, hint);
++        if (!inserted && std::getenv("EDP_BENCH_RESEED")) {
++            entry->second = hint;
++            fmt::print("[reseed] id={}\n", region);
++        }
+         active_region_ = region;
+         std::fill(dir_.begin(), dir_.end(), 1);
+         knob_ = 0;
+--- a/champsim/source-linux/src/ooo_cpu.cc
++++ b/champsim/source-linux/src/ooo_cpu.cc
+@@ -729,7 +729,7 @@
+   // Observe when the Nth instruction retires, including its entire cycle.
+   // No change to retire bandwidth, termination, event timing or learning.
+   if (!warmup && retire_count > 0) {
+-    for (long long mark : {25000LL, 50000LL, 100000LL, 200000LL, 300000LL, 400000LL, 500000LL, 600000LL}) {
++    for (long long mark : {25000LL, 50000LL, 100000LL, 200000LL, 300000LL, 400000LL, 500000LL, 600000LL, 900000LL, 1200000LL}) {
+       if (sim_instr() > mark - 512 && sim_instr() <= mark)
+         fmt::print("[boundary] n={} retired={} cycles={} time_ps={}\n", mark, sim_instr(),
+                    static_cast<long long>(cycle_count) - sim_stats.begin_cycles, (current_time - begin_phase_time).count());
