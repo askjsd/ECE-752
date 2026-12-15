@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ECE 752 · EDP benchmark results</title>
+<style>
+:root{--ink:#142935;--sub:#465d69;--line:#d7ddda;--green:#006653;--amber:#9f3f11;--bg:#f4f6f3}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}main,header>div{width:min(1080px,93%);margin:auto}header{background:#10292e;color:#fff;padding:38px 0 32px}.kicker,small{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em}.kicker{color:#8ce2c8}h1,h2,h3,p{margin:0 0 12px}h1,h2{font-family:Georgia,serif;letter-spacing:-.035em;line-height:1.12}h1{font-size:clamp(36px,5vw,54px);max-width:860px;margin:14px 0}h2{font-size:clamp(26px,4vw,36px);margin-top:7px}header p{max-width:790px;color:#d3e7e8}nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}nav a{color:#fff;text-decoration:none;padding:8px 14px;border:1px solid #698d8d;border-radius:8px;font-weight:600}nav a:hover{background:#264346}
+section{background:white;border:1px solid var(--line);padding:clamp(14px,3vw,30px);border-radius:16px;margin:20px 0;scroll-margin-top:12px}small,a{color:var(--green)}.sub,footer{color:var(--sub);font-size:14px}p{max-width:870px}button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px dashed #0d60a4;outline-offset:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:17px 0}.bar label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--sub);font-weight:600;flex:auto}select{border:1px solid #a6b9b7;background:#fff;border-radius:7px;min-height:42px;padding:7px;font-size:16px;color:var(--ink)}.compare{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:start}
+#heat{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:5px;text-align:center;align-items:center;font:600 13px system-ui,sans-serif;font-variant-numeric:tabular-nums}#heat button{border-radius:6px;min-height:52px;font-weight:700;padding:0;border:2px solid transparent}#heat button[aria-pressed=true]{border-color:#122d38;box-shadow:inset 0 0 0 2px white}#cell,.explain{padding:16px;border-radius:10px;background:#f1f5f4}#cell{font-variant-numeric:tabular-nums}#cell p{font-size:14px}.big{font-size:29px;font-weight:650;letter-spacing:-.03em}.f{color:var(--green)}.s{color:var(--amber)}.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.counts div{border-radius:8px;background:var(--bg);padding:12px;font-size:14px}.counts b{display:block;font-size:26px;line-height:1.25}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--sub)}.scroller{overflow:auto}summary{cursor:pointer;color:var(--green);font-weight:600}details{margin:15px 0 0}details p{margin:10px 0}footer{padding:5px 0 30px}.rules{margin-top:16px}.rules p{font-size:15px}.pill{font-size:14px;display:inline-block;padding:4px 8px;border-radius:4px;background:#e2efe9;color:#065946;font-weight:650}
+@media(max-width:780px){.compare{grid-template-columns:minmax(0,1fr)}#heat{gap:3px;grid-template-columns:30px repeat(5,minmax(0,1fr));font-size:clamp(10px,2.8vw,13px)}.counts div{padding:9px}.counts b{font-size:22px}#heat button{min-height:42px}.scroller table{font-size:13px}section{margin:12px 0}.bar label{min-width:42%}header{padding:25px 0}.sub{font-size:13px}}
+</style></head><body>
+<header><div><div class="kicker">ECE 752 &nbsp; / &nbsp; ChampSim · Data prefetching</div>
+<h1>When does learning beat a fixed setting?</h1>
+<p>1,424 simulations test two decisions. Should EDP change the settings it starts with? When the program returns to an earlier region, should EDP reuse what it learned there?</p>
+<nav><a href="#starting">912 recorded-trace runs</a><a href="#return">512 region runs</a><a href="#method">Method &amp; limits</a></nav></div></header>
+<main><section id="starting"><small>01 &nbsp; / &nbsp; Recorded instructions · fixed 2 GHz</small>
+<h2>What if the starting settings change?</h2>
+<p>We gave four policies the same starting settings and replayed the same input. One held both settings fixed. The other three learned the cap, the fill cutoff, or both. Choose a policy to compare with the fixed one.</p>
+<p class="explain" id="finding"></p>
+<div class="bar">
+<label>Cap learning begins<select id="variant"><option value="aligned">First mapped load</option><option value="whole">Warm-up (original)</option></select></label>
+<label>Input<select id="input"></select></label>
+<label>Learning policy<select id="policy"><option value="both">Cap and fill</option><option value="cap">Cap only</option><option value="fill">Fill only</option></select></label>
+<label>Instruction target<select id="mark"><option value="25000">25,000</option><option value="50000">50,000</option><option value="100000">100,000</option><option value="200000" selected>200,000</option></select></label></div>
+<div class="compare"><div>
+<p class="sub"><b>Rows</b> · Request cap &nbsp; <b>Columns</b> · L1 fill cutoff</p>
+<div id="heat"></div>
+<p class="sub rules"><b class="f">Negative means faster.</b> <b class="s">Positive means slower.</b> Select a cell to compare its timing with holding the same settings fixed.</p>
+</div><aside id="cell" aria-live="polite"></aside></div>
+<div id="gridcount"></div><details><summary>Results across all six inputs</summary><div class="scroller" id="allgrid"></div>
+<p class="sub">Each row includes 25 starting pairs. Four of the six inputs are gather. The counts describe this grid and give gather more weight.</p></details>
+</section>
+<section id="return"><small>02 &nbsp; / &nbsp; Captured loads · modeled instruction loop</small>
+<h2>Does it pay to remember a region?</h2>
+<p>Region A runs for 200,000 instructions. The program switches to B, then returns to A for about 200,000 more. Both runs keep the cache contents. Only one restores A’s last confirmed settings. The other restarts A at cap 16 and fill 100%.</p>
+<p class="explain" id="recall"></p>
+<div class="bar">
+<label>Transitions<select id="clean"><option value="clean">Exactly two</option><option value="">All pairs</option></select></label>
+<label>Region order<select id="first"><option value="">Both orders</option><option value="bursts">Bursts → Pollute → Bursts</option><option value="pollute">Pollute → Bursts → Pollute</option></select></label>
+<label>Return to A<select id="return_order"><option value="">Both patterns</option><option value="repeat">Repeat load order</option><option value="fresh">New seed</option></select></label>
+<label>Clock<select id="clock"><option value="">Both clocks</option><option value="fixed">Fixed 2 GHz</option><option value="dvfs">Scheduled DVFS</option></select></label>
+<label>Seed<select id="seed"><option value="">All eight</option></select></label></div>
+<div id="regcount"></div>
+<div id="gaps" class="scroller"></div>
+<p class="sub rules" id="neutral"></p>
+<details><summary>Inspect matched runs</summary><div id="pairs" class="scroller" style="max-height:380px"></div></details></section>
+<section id="method"><small>Reading the numbers</small><h2>What the tests establish</h2>
+<div class="rules">
+<p>EDP is the Entangling Data Prefetcher. The cap limits requests per target. The fill cutoff determines whether an eligible prefetch fills L1 based on the fraction of miss-tracking entries in use. Zero sends it to L2.</p>
+<p>Every comparison uses the last common retired instruction count within 511 instructions of its target, after warm-up. The elapsed-time change is 100 × (test time / control time − 1). Different cells can end a few instructions apart. The four grid checkpoints come from the same runs.</p>
+<p>The initial 600 runs included cap learning during warm-up. On Stream this changed when the first mapped load appeared. We repeated 300 cap-learning runs with learning delayed until entry, plus 12 fixed and fill-only checks. Both views share the fixed and fill-only baselines. Where the four modes lack a common endpoint, each learned mode is matched separately with fixed.</p>
+<p>Some loads from adjacent regions reach the prefetcher out of order. The default region view isolates runs with exactly two switches. Choose “All pairs” to include extra switches near the boundaries. In those pairs the reset policy resets each region on every revisit.</p>
+<p>The region experiment uses actual Pfbench load offsets with five synthetic instructions per load. A fresh seed changes the order of accesses within the same address ranges. The gap measures work in B. This implementation stores settings by region ID with no modeled capacity limit or lookup delay. The measured times cover the full sequence, so longer gaps can dilute the percentage difference.</p>
+<p>Fixed and scheduled clocks replay the same inputs. The schedule switches from 2 to 4 GHz and back, with a 2 µs penalty per transition. These are deterministic comparisons. The run count does not measure the number of independent workloads.</p>
+</div></section>
+<footer>ECE 752 · EDP matched-restart experiments · <a href="https://github.com/askjsd/ECE-752/tree/a72f26d5d5e0b4f3b9dee922fbfa247c573cdab8/benchmarks/edp_matched/extended">Base simulator and method</a></footer>
+</main>
+<script>
+const aligned=__GRID__,whole=__WHOLE__,regions=__REGIONS__;
+let grid=aligned;
+
+const $=id=>document.getElementById(id), num=x=>Number(x).toLocaleString('en-US');
+const fmt=(x,d=3)=>x===0?'0%':(x>0?'+':'−')+(Math.abs(x)<.5*10**(-d)?'<'+(10**-d).toFixed(d):Math.abs(x).toFixed(d))+'%';
+const tone=x=>x<0?'f':x>0?'s':'', span=x=>'<strong class="'+tone(x)+'">'+fmt(x)+'</strong>';
+const nms={static:'Fixed',both:'Cap and fill',cap:'Cap only',fill:'Fill only'};
+const names={gather:'Gather · 37','gather-53':'Gather · 53','gather-101':'Gather · 101','gather-211-wide':'Gather · 211 wide',phase:'Phase · 37',stream:'Stream · 37'};
+const counts=v=>[v.filter(x=>x<0).length,v.filter(x=>x===0).length,v.filter(x=>x>0).length];
+const countBox=v=>'<div class="counts">'+counts(v).map((x,i)=>'<div><b class="'+['f','','s'][i]+'">'+x+'</b>'+['Faster','Tied','Slower'][i]+'</div>').join('')+'</div>';
+const gm=v=>100*Math.expm1(v.reduce((s,x)=>s+Math.log1p(x/100),0)/v.length);
+const tbl=(cols,rs)=>'<table><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+rs.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const inputs=Array.from(new Set(grid.map(r=>r.case)));
+$('input').innerHTML=inputs.map(x=>'<option value="'+x+'">'+names[x]+'</option>').join('');
+let cap=4,fill=100;
+function draw(){
+ grid=$('variant').value==='whole'?whole:aligned;
+ const [gw,gt,gl]=counts(grid.filter(r=>r.target===200000).map(r=>r.both_pct));
+ $('finding').textContent='Near 200,000 instructions, learning both settings beat holding them fixed in '+gw+' of '+(gw+gt+gl)+' matched comparisons. It tied in '+gt+' and lost in '+gl+'.';
+ const policy=$('policy').value, target=+$('mark').value, name=$('input').value;
+ const rows=grid.filter(r=>r.target===target), sel=rows.filter(r=>r.case===name), key=policy+'_pct';
+ const heat=$('heat'), vals=sel.map(r=>r[key]);
+ heat.innerHTML='<strong>Cap</strong>'+[0,25,50,75,100].map(x=>'<b>'+x+'%</b>').join('');
+ const limit=Math.max(.00001,...vals.map(Math.abs));
+ for(const r of sel){
+  if(r.fill===0) heat.insertAdjacentHTML('beforeend','<b>'+r.cap+'</b>');
+  const b=document.createElement('button'), v=r[key];
+  b.style.backgroundColor=v===0?'#eef1f2':'rgba('+(v<0?'42,174,132':'243,139,67')+','+(.1+.47*Math.abs(v)/limit)+')';
+  b.innerText=fmt(v,2);
+  b.setAttribute('aria-label','Cap '+r.cap+', fill '+r.fill+'%, '+fmt(v));
+  b.setAttribute('aria-pressed',r.cap===cap&&r.fill===fill);
+  b.onclick=()=>{cap=r.cap;fill=r.fill;draw();heat.querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+  heat.append(b)
+ }
+ const r=sel.find(d=>d.cap===cap&&d.fill===fill);
+ $('cell').innerHTML='<div class="pill">Cap '+cap+' · Fill '+fill+'%</div><div class="big">'+span(r[key])+'</div><p>'+nms[policy]+' vs fixed at '+num(r[policy+'_retired'])+' instructions</p>'+tbl(['Mode','Time (µs)'],[['Fixed',(r[policy+'_static_ps']/1e6).toFixed(4)],[nms[policy],(r[policy+'_ps']/1e6).toFixed(4)]])+'<p class="sub">'+(r.four_way?'All four modes share this endpoint.':'Matched separately against fixed.')+' Entry counts including warm-up were '+num(r.static_entry)+' for fixed and '+num(r[policy+'_entry'])+' for this policy.</p>';
+ $('gridcount').innerHTML=countBox(vals)+'<p class="sub">'+nms[policy]+' vs fixed across 25 starts on '+names[name]+'. Shading scales to this selection.</p>';
+ $('allgrid').innerHTML=tbl(['Input','Faster','Tied','Slower','Geomean'],inputs.map(k=>{let v=rows.filter(d=>d.case===k).map(d=>d[key]);return [names[k],...counts(v),span(gm(v))]}));
+}
+function recall(){
+ const rows=regions.filter(r=>(!$('clean').value||r.switches===2)&&['first','return_order','clock','seed'].every(k=>!$(k).value||String(r[k])===$(k).value));
+ const vals=rows.map(r=>r.change_pct);$('regcount').innerHTML=countBox(vals);
+ $('gaps').innerHTML=tbl(['Time in B (instructions)','Faster','Tied','Slower','Geomean'],[100,200,500,800].map(g=>{const v=rows.filter(r=>r.gap_k===g).map(r=>r.change_pct);return [num(g*1000),...counts(v),v.length?span(gm(v)):'—']}));
+ const unchanged=rows.filter(r=>r.saved_cap===16&&r.saved_fill===100).length;
+ $('neutral').innerHTML='In '+unchanged+' of '+rows.length+' pairs, A first saved its original settings of 16 / 100%. '+rows.filter(r=>r.switches>2).length+' pairs had extra switches. Timings cover the entire sequence.';
+ $('pairs').innerHTML=tbl(['First','Seed','B','Order','Clock','Saved','Retired','Restore (µs)','Reset (µs)','Change'],rows.map(r=>[r.first,r.seed,r.gap_k+'k',r.return_order,r.clock,r.saved_cap+' / '+r.saved_fill+'%',num(r.retired),(r.restore_ps/1e6).toFixed(4),(r.reset_ps/1e6).toFixed(4),span(r.change_pct)]));
+}
+for(const k of new Set(regions.map(r=>r.seed)))$('seed').insertAdjacentHTML('beforeend','<option>'+k+'</option>');
+for(const e of document.querySelectorAll('#starting select'))e.onchange=draw;
+for(const e of document.querySelectorAll('#return select'))e.onchange=recall;
+const [rw,rt,rl]=counts(regions.map(r=>r.change_pct));
+$('recall').textContent='All '+regions.length+' restore runs recovered the saved pair. Compared with resetting, '+rw+' were faster, '+rt+' tied, and '+rl+' were slower.';
+draw();recall();
+</script></body></html>
