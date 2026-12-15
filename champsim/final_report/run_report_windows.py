@@ -7,7 +7,10 @@ Stages:
   2. build      champsim\source-windows + champsim\modules with champsim_config_duel.json
                 (next-N-line in L1I, EDP in L1D, set dueling, per-instruction hints), in a
                 folder WITHOUT spaces (ChampSim's Makefile breaks on spaces)
-  3. run        run_report.py: static tuning + every configuration on every trace
+  3. run        run_report.py --mode fixed: static tuning + every configuration on every trace.
+                Static hints are given to the simulator from a file, on the existing traces:
+                compiling hints into the programs (the Linux default, --mode compiled) needs gcc
+                and DynamoRIO to rebuild and retrace every CARBS sample.
   4. summarize  summarize.py: tables in final_report\results, plots in final_report\plots
 
 The traces are not in git: copy benchmarks\traces and benchmarks\pfbench\traces from a machine
@@ -63,7 +66,7 @@ def main():
             exe = win.build(Path(a.build_dir), a.rebuild, config_path=CONFIG)
         print(f"Simulator: {exe}", flush=True)
         env = dict(os.environ, FINAL_BINARY=str(exe))
-        cmd = [sys.executable, str(HERE / "run_report.py"), "--jobs", str(a.jobs)]
+        cmd = [sys.executable, str(HERE / "run_report.py"), "--mode", "fixed", "--jobs", str(a.jobs)]
         if a.only:
             cmd += ["--only", a.only]
         r = subprocess.run(cmd, env=env)

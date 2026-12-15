@@ -1,0 +1,128 @@
+{
+ "cache": "l1d",
+ "trace": "/home/dwhan/projects/ece 752/benchmarks/traces/flagbench/k_reduce.champsim.xz",
+ "warmup": 275256,
+ "sim": 1101023,
+ "off_mpki": 44.218876444906236,
+ "grain": 1,
+ "tuned": true,
+ "global_cfg": {
+  "enabled": 1,
+  "max_requests": 8,
+  "l1_fill": 25
+ },
+ "hints": {
+  "0x401118": {
+   "enabled": 1,
+   "max_requests": 4,
+   "l1_fill": 100
+  },
+  "0x4010f8": {
+   "enabled": 1,
+   "max_requests": 6,
+   "l1_fill": 50
+  }
+ },
+ "cycles": 647521,
+ "global_cycles": 647548,
+ "default_cycles": 650272,
+ "picked": [
+  "0x401118",
+  "0x4010f8",
+  "0x4010b0"
+ ],
+ "off_misses": {
+  "0x401118": 32765,
+  "0x4010f8": 8192,
+  "0x4010b0": 7728
+ },
+ "sims": 20,
+ "history": [
+  [
+   "off",
+   887675
+  ],
+  [
+   "enabled=1,max_requests=16,l1_fill=50",
+   650272
+  ],
+  [
+   "enabled=1,max_requests=16,l1_fill=25",
+   654539
+  ],
+  [
+   "enabled=1,max_requests=6,l1_fill=100",
+   657115
+  ],
+  [
+   "enabled=1,max_requests=16,l1_fill=0",
+   704152
+  ],
+  [
+   "enabled=1,max_requests=6,l1_fill=50",
+   647955
+  ],
+  [
+   "enabled=1,max_requests=6,l1_fill=0",
+   704842
+  ],
+  [
+   "enabled=1,max_requests=4,l1_fill=100",
+   664429
+  ],
+  [
+   "enabled=1,max_requests=1,l1_fill=50",
+   691234
+  ],
+  [
+   "enabled=1,max_requests=6,l1_fill=25",
+   647888
+  ],
+  [
+   "enabled=1,max_requests=12,l1_fill=50",
+   648992
+  ],
+  [
+   "enabled=1,max_requests=3,l1_fill=50",
+   657456
+  ],
+  [
+   "enabled=1,max_requests=1,l1_fill=25",
+   687746
+  ],
+  [
+   "enabled=1,max_requests=12,l1_fill=25",
+   648043
+  ],
+  [
+   "enabled=1,max_requests=8,l1_fill=25",
+   647548
+  ],
+  [
+   "enabled=1,max_requests=4,l1_fill=0",
+   707144
+  ],
+  [
+   "assign 3 hints on enabled=1,max_requests=8,l1_fill=25",
+   647955
+  ],
+  [
+   "refine 0x401118 -> enabled=1,max_requests=4,l1_fill=100",
+   647543
+  ],
+  [
+   "refine 0x4010f8 -> enabled=1,max_requests=6,l1_fill=50",
+   647521
+  ],
+  [
+   "refine 0x4010b0 -> enabled=1,max_requests=6,l1_fill=50",
+   647955
+  ]
+ ],
+ "hint_file": "/home/dwhan/projects/ece 752/champsim/final_report/results/static/flagbench/k_reduce/best_hints_l1d.txt",
+ "env": {
+  "EDP_ENABLED": 1,
+  "EDP_MAX_REQUESTS_PER_TARGET": 8,
+  "EDP_L1_FILL_THRESHOLD_PERCENT": 25
+ }
+}

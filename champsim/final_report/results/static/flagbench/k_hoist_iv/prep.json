@@ -1,0 +1,53 @@
+{
+ "suite": "flagbench",
+ "name": "k_hoist_iv",
+ "recipe": {
+  "family": "flagbench/k_hoist_iv",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels/k_hoist_iv.c"
+  ],
+  "cflags": [
+   "-O3",
+   "-g",
+   "-no-pie",
+   "-fno-pie",
+   "-I/home/dwhan/projects/ece 752/benchmarks/tools/fakem5",
+   "-I/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "m5_work_begin",
+  "end": "m5_work_end",
+  "args": [],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/6587aa6f5d8c9e6ac2f2.champsim.xz",
+ "off_mpki": {
+  "l1d": 8.641635733343524,
+  "l1i": 0.0
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "main+174",
+    "func": "main",
+    "idx": 174,
+    "misses": 16385
+   },
+   {
+    "id": "main+96",
+    "func": "main",
+    "idx": 96,
+    "misses": 16158
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/ef78d8991e2dc9520ead.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/334f269103c9afb7827f",
+ "warmup": 994350,
+ "sim": 3977401
+}

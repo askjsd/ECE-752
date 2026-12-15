@@ -1,0 +1,89 @@
+{
+ "suite": "flagbench",
+ "name": "k_slp_unroll",
+ "recipe": {
+  "family": "flagbench/k_slp_unroll",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels/k_slp_unroll.c"
+  ],
+  "cflags": [
+   "-O3",
+   "-g",
+   "-no-pie",
+   "-fno-pie",
+   "-I/home/dwhan/projects/ece 752/benchmarks/tools/fakem5",
+   "-I/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "m5_work_begin",
+  "end": "m5_work_end",
+  "args": [],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/7b7d8798d3266aa3cd0a.champsim.xz",
+ "off_mpki": {
+  "l1d": 40.84505829296289,
+  "l1i": 0.0
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "main+153",
+    "func": "main",
+    "idx": 153,
+    "misses": 19644
+   },
+   {
+    "id": "main+157",
+    "func": "main",
+    "idx": 157,
+    "misses": 19643
+   },
+   {
+    "id": "main+130",
+    "func": "main",
+    "idx": 130,
+    "misses": 10066
+   },
+   {
+    "id": "main+114",
+    "func": "main",
+    "idx": 114,
+    "misses": 9954
+   },
+   {
+    "id": "main+159",
+    "func": "main",
+    "idx": 159,
+    "misses": 9918
+   },
+   {
+    "id": "main+123",
+    "func": "main",
+    "idx": 123,
+    "misses": 9881
+   },
+   {
+    "id": "main+161",
+    "func": "main",
+    "idx": 161,
+    "misses": 9880
+   },
+   {
+    "id": "main+113",
+    "func": "main",
+    "idx": 113,
+    "misses": 9843
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/1d90b782f596861e60fa.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/e804258ec1aa5e7c40e4",
+ "warmup": 609614,
+ "sim": 2438459
+}

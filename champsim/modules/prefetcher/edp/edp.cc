@@ -965,6 +965,13 @@ edp::prefetcher_initialize()
                        settings.max_requests_per_target),
                env_int("EDP_L1_FILL_THRESHOLD_PERCENT",
                        settings.l1_fill_threshold_percent)});
+    // A global setting compiled into the program (pf_hint_registry.h) wins over the environment.
+    if (const auto g = pf_hints::registry(intern_->cpu).edp_global; g != 0) {
+        const auto e = pf_hints::decode_edp(g);
+        set_knobs({e.enabled, e.max_requests, e.l1_fill});
+        fmt::print("[{}] compiled global setting: enabled={} max_requests={} l1_fill={}\n",
+                   intern_->NAME, e.enabled, e.max_requests, e.l1_fill);
+    }
     entangling_controls::instances<edp>()[intern_->NAME] = this;
     initialized = true;
 
@@ -1052,6 +1059,7 @@ edp::prefetcher_cache_operate(champsim::address addr, champsim::address ip,
                               uint8_t cache_hit, bool useful_prefetch,
                               access_type type, uint32_t metadata_in)
 {
+    sync_compiled_hints();
     uint64_t address = addr.to<uint64_t>();
     uint64_t ip_ = ip.to<uint64_t>();
     auto current_cycle =
@@ -1337,6 +1345,23 @@ edp::tune_cap_and_fill()
                duel.confirmed_config().str(),
                completed ? "cap trial complete" : "cap budget expired");
     tune_fill_threshold();
+}
+
+// Per-load hints compiled into the program arrive as the trace is read; map new ones to EDP's
+// load tag. They win over EDP_PC_HINTS file hints for the same load.
+void
+edp::sync_compiled_hints()
+{
+    const auto& reg = pf_hints::registry(intern_->cpu);
+    if (reg.load_version == compiled_hints_seen) {
+        return;
+    }
+    compiled_hints_seen = reg.load_version;
+    for (const auto& [pc, cfg] : reg.load_cfg) {
+        const auto e = pf_hints::decode_edp(cfg);
+        const uint64_t tag = (pc ^ (pc >> 2) ^ (pc >> 5)) & ipTagMask;
+        hint_by_tag[tag] = knobs{e.enabled, e.max_requests, e.l1_fill};
+    }
 }
 
 void

@@ -1,0 +1,66 @@
+{
+ "suite": "pfbench",
+ "name": "stride_1line",
+ "recipe": {
+  "family": "pfbench",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/main.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/pfb_common.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_pointer.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_indirect.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stride.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stream.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_mix.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_multi.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code_gen.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_long.c"
+  ],
+  "cflags": [
+   "-O2",
+   "-g",
+   "-std=gnu11",
+   "-fno-tree-vectorize",
+   "-fno-tree-loop-distribute-patterns",
+   "-fno-unroll-loops",
+   "-fno-pie",
+   "-fno-omit-frame-pointer",
+   "-DPFB_NO_SWPF",
+   "-I/home/dwhan/projects/ece 752/benchmarks/pfbench"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "pfb_roi_begin",
+  "end": "pfb_roi_end",
+  "args": [
+   "stride",
+   "--stride-bytes=64",
+   "--quiet=1",
+   "--perf=off"
+  ],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/1bf69b92d0e122c502cb.champsim.xz",
+ "off_mpki": {
+  "l1d": 83.33645642044247,
+  "l1i": 0.0
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "walk+72",
+    "func": "walk",
+    "idx": 72,
+    "misses": 6733
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/9ab8e297363ed431a142.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/cea3af6e3c8b910b087a",
+ "warmup": 20006,
+ "sim": 80025
+}

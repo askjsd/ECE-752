@@ -1,0 +1,412 @@
+{
+ "suite": "codewalk",
+ "name": "c_jump_256",
+ "recipe": {
+  "family": "pfbench",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/main.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/pfb_common.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_pointer.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_indirect.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stride.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stream.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_mix.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_multi.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code_gen.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_long.c"
+  ],
+  "cflags": [
+   "-O2",
+   "-g",
+   "-std=gnu11",
+   "-fno-tree-vectorize",
+   "-fno-tree-loop-distribute-patterns",
+   "-fno-unroll-loops",
+   "-fno-pie",
+   "-fno-omit-frame-pointer",
+   "-DPFB_NO_SWPF",
+   "-I/home/dwhan/projects/ece 752/benchmarks/pfbench"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "pfb_roi_begin",
+  "end": "pfb_roi_end",
+  "args": [
+   "codewalk",
+   "--order=jump",
+   "--code-kib=256",
+   "--quiet=1",
+   "--perf=off"
+  ],
+  "count": 8000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/c5f3fa72f695e9b4335d.champsim.xz",
+ "off_mpki": {
+  "l1d": 0.0,
+  "l1i": 96.55744256643297
+ },
+ "slots": {
+  "l1d": [],
+  "l1i": [
+   {
+    "id": "0x416000",
+    "funcs": [
+     "pfb_code_f206",
+     "pfb_code_f207",
+     "pfb_code_f208",
+     "pfb_code_f209",
+     "pfb_code_f210",
+     "pfb_code_f211",
+     "pfb_code_f212",
+     "pfb_code_f213",
+     "pfb_code_f214",
+     "pfb_code_f215",
+     "pfb_code_f216",
+     "pfb_code_f217",
+     "pfb_code_f218",
+     "pfb_code_f219",
+     "pfb_code_f220",
+     "pfb_code_f221"
+    ],
+    "misses": 3913
+   },
+   {
+    "id": "0x442000",
+    "funcs": [
+     "pfb_code_f896",
+     "pfb_code_f897",
+     "pfb_code_f898",
+     "pfb_code_f899",
+     "pfb_code_f900",
+     "pfb_code_f901",
+     "pfb_code_f902",
+     "pfb_code_f903",
+     "pfb_code_f904",
+     "pfb_code_f905",
+     "pfb_code_f906",
+     "pfb_code_f907",
+     "pfb_code_f908",
+     "pfb_code_f909",
+     "pfb_code_f910",
+     "pfb_code_f911"
+    ],
+    "misses": 3906
+   },
+   {
+    "id": "0x425000",
+    "funcs": [
+     "pfb_code_f441",
+     "pfb_code_f442",
+     "pfb_code_f443",
+     "pfb_code_f444",
+     "pfb_code_f445",
+     "pfb_code_f446",
+     "pfb_code_f447",
+     "pfb_code_f448",
+     "pfb_code_f449",
+     "pfb_code_f450",
+     "pfb_code_f451",
+     "pfb_code_f452",
+     "pfb_code_f453",
+     "pfb_code_f454",
+     "pfb_code_f455",
+     "pfb_code_f456"
+    ],
+    "misses": 3891
+   },
+   {
+    "id": "0x443000",
+    "funcs": [
+     "pfb_code_f912",
+     "pfb_code_f913",
+     "pfb_code_f914",
+     "pfb_code_f915",
+     "pfb_code_f916",
+     "pfb_code_f917",
+     "pfb_code_f918",
+     "pfb_code_f919",
+     "pfb_code_f920",
+     "pfb_code_f921",
+     "pfb_code_f922",
+     "pfb_code_f923",
+     "pfb_code_f924",
+     "pfb_code_f925",
+     "pfb_code_f926",
+     "pfb_code_f927"
+    ],
+    "misses": 3877
+   },
+   {
+    "id": "0x426000",
+    "funcs": [
+     "pfb_code_f457",
+     "pfb_code_f458",
+     "pfb_code_f459",
+     "pfb_code_f460",
+     "pfb_code_f461",
+     "pfb_code_f462",
+     "pfb_code_f463",
+     "pfb_code_f464",
+     "pfb_code_f465",
+     "pfb_code_f466",
+     "pfb_code_f467",
+     "pfb_code_f468",
+     "pfb_code_f469",
+     "pfb_code_f470",
+     "pfb_code_f471",
+     "pfb_code_f472"
+    ],
+    "misses": 3865
+   },
+   {
+    "id": "0x42e000",
+    "funcs": [
+     "pfb_code_f582",
+     "pfb_code_f583",
+     "pfb_code_f584",
+     "pfb_code_f585",
+     "pfb_code_f586",
+     "pfb_code_f587",
+     "pfb_code_f588",
+     "pfb_code_f589",
+     "pfb_code_f590",
+     "pfb_code_f591",
+     "pfb_code_f592",
+     "pfb_code_f593",
+     "pfb_code_f594",
+     "pfb_code_f595",
+     "pfb_code_f596",
+     "pfb_code_f597"
+    ],
+    "misses": 3865
+   },
+   {
+    "id": "0x43e000",
+    "funcs": [
+     "pfb_code_f833",
+     "pfb_code_f834",
+     "pfb_code_f835",
+     "pfb_code_f836",
+     "pfb_code_f837",
+     "pfb_code_f838",
+     "pfb_code_f839",
+     "pfb_code_f840",
+     "pfb_code_f841",
+     "pfb_code_f842",
+     "pfb_code_f843",
+     "pfb_code_f844",
+     "pfb_code_f845",
+     "pfb_code_f846",
+     "pfb_code_f847",
+     "pfb_code_f848"
+    ],
+    "misses": 3806
+   },
+   {
+    "id": "0x410000",
+    "funcs": [
+     "pfb_code_f112",
+     "pfb_code_f113",
+     "pfb_code_f114",
+     "pfb_code_f115",
+     "pfb_code_f116",
+     "pfb_code_f117",
+     "pfb_code_f118",
+     "pfb_code_f119",
+     "pfb_code_f120",
+     "pfb_code_f121",
+     "pfb_code_f122",
+     "pfb_code_f123",
+     "pfb_code_f124",
+     "pfb_code_f125",
+     "pfb_code_f126",
+     "pfb_code_f127"
+    ],
+    "misses": 3802
+   },
+   {
+    "id": "0x41d000",
+    "funcs": [
+     "pfb_code_f316",
+     "pfb_code_f317",
+     "pfb_code_f318",
+     "pfb_code_f319",
+     "pfb_code_f320",
+     "pfb_code_f321",
+     "pfb_code_f322",
+     "pfb_code_f323",
+     "pfb_code_f324",
+     "pfb_code_f325",
+     "pfb_code_f326",
+     "pfb_code_f327",
+     "pfb_code_f328",
+     "pfb_code_f329",
+     "pfb_code_f330",
+     "pfb_code_f331"
+    ],
+    "misses": 3797
+   },
+   {
+    "id": "0x41b000",
+    "funcs": [
+     "pfb_code_f284",
+     "pfb_code_f285",
+     "pfb_code_f286",
+     "pfb_code_f287",
+     "pfb_code_f288",
+     "pfb_code_f289",
+     "pfb_code_f290",
+     "pfb_code_f291",
+     "pfb_code_f292",
+     "pfb_code_f293",
+     "pfb_code_f294",
+     "pfb_code_f295",
+     "pfb_code_f296",
+     "pfb_code_f297",
+     "pfb_code_f298",
+     "pfb_code_f299"
+    ],
+    "misses": 3796
+   },
+   {
+    "id": "0x420000",
+    "funcs": [
+     "pfb_code_f363",
+     "pfb_code_f364",
+     "pfb_code_f365",
+     "pfb_code_f366",
+     "pfb_code_f367",
+     "pfb_code_f368",
+     "pfb_code_f369",
+     "pfb_code_f370",
+     "pfb_code_f371",
+     "pfb_code_f372",
+     "pfb_code_f373",
+     "pfb_code_f374",
+     "pfb_code_f375",
+     "pfb_code_f376",
+     "pfb_code_f377",
+     "pfb_code_f378"
+    ],
+    "misses": 3796
+   },
+   {
+    "id": "0x41c000",
+    "funcs": [
+     "pfb_code_f300",
+     "pfb_code_f301",
+     "pfb_code_f302",
+     "pfb_code_f303",
+     "pfb_code_f304",
+     "pfb_code_f305",
+     "pfb_code_f306",
+     "pfb_code_f307",
+     "pfb_code_f308",
+     "pfb_code_f309",
+     "pfb_code_f310",
+     "pfb_code_f311",
+     "pfb_code_f312",
+     "pfb_code_f313",
+     "pfb_code_f314",
+     "pfb_code_f315"
+    ],
+    "misses": 3792
+   },
+   {
+    "id": "0x439000",
+    "funcs": [
+     "pfb_code_f755",
+     "pfb_code_f756",
+     "pfb_code_f757",
+     "pfb_code_f758",
+     "pfb_code_f759",
+     "pfb_code_f760",
+     "pfb_code_f761",
+     "pfb_code_f762",
+     "pfb_code_f763",
+     "pfb_code_f764",
+     "pfb_code_f765",
+     "pfb_code_f766",
+     "pfb_code_f767",
+     "pfb_code_f768",
+     "pfb_code_f769",
+     "pfb_code_f770"
+    ],
+    "misses": 3782
+   },
+   {
+    "id": "0x42c000",
+    "funcs": [
+     "pfb_code_f551",
+     "pfb_code_f552",
+     "pfb_code_f553",
+     "pfb_code_f554",
+     "pfb_code_f555",
+     "pfb_code_f556",
+     "pfb_code_f557",
+     "pfb_code_f558",
+     "pfb_code_f559",
+     "pfb_code_f560",
+     "pfb_code_f561",
+     "pfb_code_f562",
+     "pfb_code_f563",
+     "pfb_code_f564",
+     "pfb_code_f565",
+     "pfb_code_f566"
+    ],
+    "misses": 3779
+   },
+   {
+    "id": "0x445000",
+    "funcs": [
+     "pfb_code_f943",
+     "pfb_code_f944",
+     "pfb_code_f945",
+     "pfb_code_f946",
+     "pfb_code_f947",
+     "pfb_code_f948",
+     "pfb_code_f949",
+     "pfb_code_f950",
+     "pfb_code_f951",
+     "pfb_code_f952",
+     "pfb_code_f953",
+     "pfb_code_f954",
+     "pfb_code_f955",
+     "pfb_code_f956",
+     "pfb_code_f957",
+     "pfb_code_f958"
+    ],
+    "misses": 3777
+   },
+   {
+    "id": "0x421000",
+    "funcs": [
+     "pfb_code_f379",
+     "pfb_code_f380",
+     "pfb_code_f381",
+     "pfb_code_f382",
+     "pfb_code_f383",
+     "pfb_code_f384",
+     "pfb_code_f385",
+     "pfb_code_f386",
+     "pfb_code_f387",
+     "pfb_code_f388",
+     "pfb_code_f389",
+     "pfb_code_f390",
+     "pfb_code_f391",
+     "pfb_code_f392",
+     "pfb_code_f393"
+    ],
+    "misses": 3771
+   }
+  ]
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/809765378bdfe59d9a59.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/99b8a89e41e98a5f998f",
+ "warmup": 812905,
+ "sim": 2438714
+}

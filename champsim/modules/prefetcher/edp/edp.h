@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "../pc_hints.h"
+#include "pf_hint_registry.h"
 #include "../set_duel.h"
 #include "cacheStruct.hh"
 #include "champsim.h"
@@ -152,6 +153,8 @@ class edp : public champsim::modules::prefetcher
     bool fill_trial_active = false;
     knobs settings;
     std::unordered_map<uint64_t, knobs> hint_by_tag;
+    uint64_t compiled_hints_seen = 0; // pf_hints registry load_version already mapped
+    void sync_compiled_hints();
     pc_hints::Stats pc_stats;
     bool initialized = false;
     set_duel::Duel<duel_config> duel;

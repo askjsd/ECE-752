@@ -1,0 +1,77 @@
+{
+ "suite": "flagbench",
+ "name": "k_mix",
+ "recipe": {
+  "family": "flagbench/k_mix",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels/k_mix.c"
+  ],
+  "cflags": [
+   "-O3",
+   "-g",
+   "-no-pie",
+   "-fno-pie",
+   "-I/home/dwhan/projects/ece 752/benchmarks/tools/fakem5",
+   "-I/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "m5_work_begin",
+  "end": "m5_work_end",
+  "args": [],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/26d73ad617c4d03ce4b1.champsim.xz",
+ "off_mpki": {
+  "l1d": 3.339698634934665,
+  "l1i": 0.008078234837934973
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "axpy.constprop.0+8",
+    "func": "axpy.constprop.0",
+    "idx": 8,
+    "misses": 4192
+   },
+   {
+    "id": "axpy.constprop.0+5",
+    "func": "axpy.constprop.0",
+    "idx": 5,
+    "misses": 2601
+   },
+   {
+    "id": "ph_interchange+11",
+    "func": "ph_interchange",
+    "idx": 11,
+    "misses": 2299
+   },
+   {
+    "id": "ph_interchange+7",
+    "func": "ph_interchange",
+    "idx": 7,
+    "misses": 2112
+   },
+   {
+    "id": "work.constprop.2+4",
+    "func": "work.constprop.2",
+    "idx": 4,
+    "misses": 786
+   },
+   {
+    "id": "ph_crc+3",
+    "func": "ph_crc",
+    "idx": 3,
+    "misses": 311
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/3f51e1087aadd68794e6.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/6e53c171dc82e3c5a434",
+ "warmup": 959368,
+ "sim": 3837472
+}

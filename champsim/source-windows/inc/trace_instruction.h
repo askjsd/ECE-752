@@ -25,6 +25,9 @@ namespace champsim
 constexpr char REG_STACK_POINTER = 6;
 constexpr char REG_FLAGS = 25;
 constexpr char REG_INSTRUCTION_POINTER = 26;
+// Compiled prefetch-hint marker (pf_hint_registry.h): destination_registers[0] == REG_PF_MARKER,
+// destination_registers[1] == kind, source_registers[0..1] == setting (little endian)
+constexpr unsigned char REG_PF_MARKER = 253;
 } // namespace champsim
 
 // instruction format

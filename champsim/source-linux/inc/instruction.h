@@ -107,6 +107,9 @@ struct ooo_model_instr : champsim::program_ordered<ooo_model_instr> {
 
   int dvfs_level = -1; // >= 0: this instruction is a DVFS hint (level 0 = base clock)
 
+  uint8_t pf_kind = 0;  // != 0: compiled prefetch-hint marker, dropped by the trace reader
+  uint16_t pf_cfg = 0;
+
   branch_type branch{NOT_BRANCH};
   champsim::address branch_target{};
 
@@ -134,6 +137,12 @@ private:
   template <typename T>
   ooo_model_instr(T instr, std::array<uint8_t, 2> local_asid) : ip(instr.ip), is_branch(instr.is_branch), branch_taken(instr.branch_taken), asid(local_asid)
   {
+    if (instr.destination_registers[0] == champsim::REG_PF_MARKER) {
+      pf_kind = static_cast<uint8_t>(instr.destination_registers[1]);
+      pf_cfg = static_cast<uint16_t>(instr.source_registers[0] | (instr.source_registers[1] << 8));
+      std::fill(std::begin(instr.destination_registers), std::end(instr.destination_registers), 0);
+      std::fill(std::begin(instr.source_registers), std::end(instr.source_registers), 0);
+    }
     if (instr.destination_registers[0] == champsim::REG_DVFS_MARKER) {
       dvfs_level = static_cast<int>(instr.destination_registers[1]) - 1;
       instr.destination_registers[0] = 0; // strip: the hint carries no register dependencies

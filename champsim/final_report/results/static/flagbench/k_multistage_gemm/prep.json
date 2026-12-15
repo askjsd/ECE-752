@@ -1,0 +1,40 @@
+{
+ "suite": "flagbench",
+ "name": "k_multistage_gemm",
+ "recipe": {
+  "family": "flagbench/k_multistage_gemm",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels/k_multistage_gemm.c"
+  ],
+  "cflags": [
+   "-O3",
+   "-g",
+   "-no-pie",
+   "-fno-pie",
+   "-I/home/dwhan/projects/ece 752/benchmarks/tools/fakem5",
+   "-I/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "m5_work_begin",
+  "end": "m5_work_end",
+  "args": [],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/527abc425b4a687ee37c.champsim.xz",
+ "off_mpki": {
+  "l1d": 0.03600000900000225,
+  "l1i": 0.010250002562500641
+ },
+ "slots": {
+  "l1d": [],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/aa146e1091b451577ca7.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/2c68871764e57cd59ae4",
+ "warmup": 1000000,
+ "sim": 3999999
+}

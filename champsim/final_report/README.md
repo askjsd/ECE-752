@@ -5,8 +5,11 @@ the L1D uses the Entangling data prefetcher (EDP), both from `champsim_config_du
 
 | Script | What it does |
 | --- | --- |
-| `run_report.py` | Static tuning per trace and cache, then every configuration on every trace |
-| `static_tuning.py` | Static tuning of one cache on one trace: CARBS on the global knobs, then per-instruction hints |
+| `run_report.py` | Static tuning per benchmark and cache, then every configuration on every benchmark (`--mode compiled`, default; `--mode fixed` for the old trace-based tuning) |
+| `static_compiled.py` | Static tuning with hints compiled into the program: every CARBS sample is a rebuilt binary and a new trace |
+| `compiled.py` | Builds each benchmark from C source with a hint spec, traces it with DynamoRIO; cached by content hash |
+| `hint_pass.py` | The assembly pass that writes hint markers into `gcc -S` output |
+| `static_tuning.py` | Fixed-trace static tuning (hints from a file; used by `--mode fixed` and on Windows) |
 | `run_clock.py` | Clock analysis: CARBS tunes the DVFS compiler pass per flagbench kernel, then combines it with prefetching (Linux only) |
 | `summarize.py` | Tables (`results/summary.json`, `results/per_trace.csv`) and plots (`plots/*.png`) |
 | `run_report_windows.py` | Windows: builds the simulator natively, then runs `run_report.py` and `summarize.py` |
@@ -25,9 +28,35 @@ the L1D uses the Entangling data prefetcher (EDP), both from `champsim_config_du
 The `_l1d` and `_l1i` variants tune that cache only and leave the other at its default.
 
 Since the merge of `main` (EDP cap + fill learning), `DUEL_LEARN` on EDP learns the request cap
-and then the L1 fill threshold (`EDP_LEARN_CAP_AND_FILL`, on by default in learn mode). The
-committed `results/` and `plots/` were produced before that merge, when the learner tuned the
-request cap only; rerun `run_report.py` to refresh the dynamic numbers.
+and then the L1 fill threshold (`EDP_LEARN_CAP_AND_FILL`, on by default in learn mode).
+`results/fixed_traces/` holds the earlier fixed-trace results, made before that merge, when the
+learner tuned the request cap only.
+
+## Hints compiled into the program (default)
+
+Every benchmark is rebuilt from its C source (`compiled.recipe()`; pfbench, codewalk, marathon,
+flagbench and custom kernels, flags as in `benchmarks/README.md`, pfbench with `PFB_NO_SWPF`).
+
+1. **Prepare.** Build with no hints, trace, and simulate with prefetching off while counting
+   misses per load PC and per 4 KiB code chunk. The top 16 loads (at least 1% of L1D misses) and
+   top 16 chunks (at least 0.25% of L1I misses) become hint slots. The base build has every slot
+   with an empty setting; `off`, `default` and the learner run on its trace.
+2. **CARBS** samples the program-wide setting; each sample is compiled in (a marker at the trace's
+   first instruction), rebuilt, retraced and simulated.
+3. **Assign + refine** give slots their own settings, again one build and trace per try.
+
+A hint is `nopl (0x50460000|kind<<12|cfg)(%rax)`, a no-op on real hardware, placed by
+`hint_pass.py`: before a load (EDP setting for that load), at a function's entry and before its
+returns (next-N-line setting for that function's code), and at the trace start (global settings).
+`dr_trace/to_champsim.py` turns markers into marker records and does not count them as
+instructions. ChampSim's trace reader drops them and records the hint
+(`source-*/inc/pf_hint_registry.h`), so they cost no simulated instructions. Before the components
+initialize, ChampSim reads the first records, so the compiled global settings are the prefetchers'
+starting settings (and the learner's starting point). Every build of a benchmark keeps the same
+slots, so they share one code layout.
+
+`marathon` is traced for the first 20M instructions of its ROI only (each trace records 200M
+instructions with DynamoRIO, about 15 minutes), with a CARBS budget of 8 + 4.
 
 ## Per-instruction hints (simulator side)
 
@@ -47,8 +76,9 @@ With no hint file, the simulator behaves exactly as before (checked cycle for cy
 cd champsim
 KNOBBED_BUILD=$HOME/champsim-final KNOBBED_CONFIG="$PWD/champsim_config_duel.json" ./build_knobbed.sh linux
 export LD_LIBRARY_PATH=~/pin-dl/libs/usr/lib/x86_64-linux-gnu
-python3 final_report/run_report.py --jobs 20            # several hours; resumable
-DR=~/pin-dl/dr/DynamoRIO-Linux-11.3.0-1 PY=~/pin-dl/venv/bin/python python3 final_report/run_clock.py --jobs 4
+export DR=~/pin-dl/dr/DynamoRIO-Linux-11.3.0-1 PY=~/pin-dl/venv/bin/python
+python3 final_report/run_report.py --jobs 20            # compiled hints; several hours; resumable
+python3 final_report/run_clock.py --jobs 4
 python3 final_report/summarize.py
 ```
 
@@ -64,6 +94,10 @@ python champsim\final_report\run_report_windows.py                    # build + 
 python champsim\final_report\run_report_windows.py --jobs 8 --only codewalk
 python champsim\final_report\run_report_windows.py --summarize-only
 ```
+
+On Windows the report runs in `--mode fixed`: static hints come from a file on the existing
+traces, because compiling them in needs gcc and DynamoRIO for every CARBS sample. The simulator
+also reads compiled-hint traces, so traces made on Linux (`results/compiled/traces`) run there too.
 
 The simulator is built in `C:\champsim-final` by default (`--build-dir`; no spaces allowed).
 `--binary <exe>` skips the build.
@@ -83,6 +117,9 @@ the rules.
 
 - `results/runs/<hash>.json`: one parsed simulation each. This is a cache keyed by trace, lengths,
   binary and environment, so reruns skip finished work.
-- `results/static/<suite>/<trace>/`: tuning logs, `static_<cache>.json` and the chosen hint files.
+- `results/compiled/`: per-source assembly, objects, binaries, traces and instruction indices, by
+  content hash (not in git).
+- `results/static/<suite>/<trace>/`: `prep.json` (slots, base trace), tuning logs and
+  `static_<cache>.json` (settings, hints, every build tried).
 - `results/eval/<suite>/<trace>/<config>.json`: the evaluation runs that `summarize.py` reads.
 - `results/clock/<kernel>/`: DVFS tuning (`carbs.json`) and the combined runs (`report.json`).

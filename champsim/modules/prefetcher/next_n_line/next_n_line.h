@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../pc_hints.h"
+#include "pf_hint_registry.h"
 #include "../set_duel.h"
 #include "address.h"
 #include "modules.h"

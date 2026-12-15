@@ -85,6 +85,12 @@ next_n_line::prefetcher_initialize()
 
     set_knobs(knob_from_env("NNL_DEGREE", degree),
               knob_from_env("NNL_DISTANCE", distance));
+    // A global setting compiled into the program (pf_hint_registry.h) wins over the environment.
+    if (const auto g = pf_hints::registry(intern_->cpu).nln_global; g != 0) {
+        const auto n = pf_hints::decode_nln(g);
+        set_knobs(n.degree, n.distance);
+        fmt::print("{} next_n_line: compiled global setting\n", intern_->NAME);
+    }
     fmt::print("{} next_n_line: degree {} distance {}\n", intern_->NAME,
                degree, distance);
 
@@ -164,6 +170,22 @@ next_n_line::prefetcher_cache_operate(champsim::address addr,
     }
     if (type == access_type::LOAD) {
         pc_stats.record(addr.to<uint64_t>(), cache_hit);
+    }
+
+    // Per-function hints compiled into the program: the setting of this code line.
+    {
+        const auto& lines = pf_hints::registry(intern_->cpu).line_cfg;
+        if (!lines.empty()) {
+            if (auto it = lines.find(addr.to<uint64_t>() >> 6); it != lines.end()) {
+                const auto n = pf_hints::decode_nln(it->second);
+                for (int i = 0; i < n.degree; ++i) {
+                    if (!prefetch_line(champsim::address{line + (n.distance + i)}, true, metadata_in)) {
+                        break;
+                    }
+                }
+                return metadata_in;
+            }
+        }
     }
 
     if (const auto* h = hints.find(addr.to<uint64_t>())) {

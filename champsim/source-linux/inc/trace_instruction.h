@@ -25,6 +25,9 @@ namespace champsim
 constexpr char REG_STACK_POINTER = 6;
 constexpr char REG_FLAGS = 25;
 constexpr char REG_INSTRUCTION_POINTER = 26;
+// Compiled prefetch-hint marker (pf_hint_registry.h): destination_registers[0] == REG_PF_MARKER,
+// destination_registers[1] == kind, source_registers[0..1] == setting (little endian)
+constexpr unsigned char REG_PF_MARKER = 253;
 // DVFS hint marker: destination_registers[0] == REG_DVFS_MARKER, destination_registers[1] == level + 1
 constexpr unsigned char REG_DVFS_MARKER = 254;
 } // namespace champsim

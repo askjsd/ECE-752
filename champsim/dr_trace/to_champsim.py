@@ -20,6 +20,8 @@ import capstone
 from capstone import x86 as X
 
 REG_SP, REG_FLAGS, REG_IP = 6, 25, 26          # champsim::REG_* in inc/trace_instruction.h
+REG_PF = 253                                   # champsim::REG_PF_MARKER
+PF_MAGIC = 0x50460000                          # nopl (0x50460000|kind<<12|cfg)(%rax) == compiled prefetch hint
 NSRC, NDST = 4, 2                              # register slots
 NSMEM, NDMEM = 4, 2                            # memory slots
 REC = struct.Struct("<QBB2B4B2Q4Q")            # == sizeof(input_instr) == 64
@@ -81,6 +83,13 @@ def decode(pc, code):
         d = (len(code), None, (), ())          # undecodable: emit as a plain instruction
         _cache[key] = d
         return d
+    if ins.mnemonic == "nop" and len(ins.operands) == 1 and ins.operands[0].type == X.X86_OP_MEM:
+        disp = ins.operands[0].mem.disp & 0xFFFFFFFF
+        if disp & 0xFFFF0000 == PF_MAGIC:         # prefetch hint (pf_hint_registry.h); ChampSim drops it
+            kind, cfg = (disp >> 12) & 0xF, disp & 0xFFF
+            d = (ins.size, None, (cfg & 0xFF, cfg >> 8), (REG_PF, kind))
+            _cache[key] = d
+            return d
     rd, wr = ins.regs_access()
     rd = [reg_id(ins.reg_name(r)) for r in rd]
     wr = [reg_id(ins.reg_name(r)) for r in wr]
@@ -153,6 +162,8 @@ class Writer:
         if self.seen <= self.skip or self.done():
             return
         size, kind, src, dst = decode(pc, code_or_none)
+        if dst[:1] == (REG_PF,):
+            self.seen -= 1                     # prefetch-hint markers are dropped by ChampSim: not counted
         self.pending = (pc, size, kind, src, dst, smem, dmem)
 
     def _emit(self, p, next_pc):
@@ -166,7 +177,8 @@ class Writer:
         sm += [0] * (NSMEM - len(sm))
         dm += [0] * (NDMEM - len(dm))
         self.out.write(REC.pack(pc, int(is_br), int(taken), *d, *s, *dm, *sm))
-        self.written += 1
+        if d[0] != REG_PF:
+            self.written += 1
 
     def finish(self):
         if self.pending is not None:

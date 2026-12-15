@@ -1,0 +1,59 @@
+{
+ "suite": "flagbench",
+ "name": "k_mixload",
+ "recipe": {
+  "family": "flagbench/k_mixload",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/custom/k_mixload.c"
+  ],
+  "cflags": [
+   "-O3",
+   "-g",
+   "-no-pie",
+   "-fno-pie",
+   "-I/home/dwhan/projects/ece 752/benchmarks/tools/fakem5",
+   "-I/home/dwhan/projects/ece 752/benchmarks/flagbench/kernels"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "m5_work_begin",
+  "end": "m5_work_end",
+  "args": [],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/b19c000ae51ed90cd0ba.champsim.xz",
+ "off_mpki": {
+  "l1d": 393.3158469945355,
+  "l1i": 0.0
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "main+76",
+    "func": "main",
+    "idx": 76,
+    "misses": 261807
+   },
+   {
+    "id": "main+74",
+    "func": "main",
+    "idx": 74,
+    "misses": 261491
+   },
+   {
+    "id": "main+77",
+    "func": "main",
+    "idx": 77,
+    "misses": 197237
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/840e70d76512734ff0ee.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/51c47117d4cc291c7816",
+ "warmup": 460000,
+ "sim": 1830000
+}

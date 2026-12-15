@@ -1,0 +1,77 @@
+{
+ "suite": "pfbench",
+ "name": "scatter_hw",
+ "recipe": {
+  "family": "pfbench",
+  "sources": [
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/main.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/pfb_common.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_pointer.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_indirect.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stride.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_stream.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_mix.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_multi.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_code_gen.c",
+   "/home/dwhan/projects/ece 752/benchmarks/pfbench/k_long.c"
+  ],
+  "cflags": [
+   "-O2",
+   "-g",
+   "-std=gnu11",
+   "-fno-tree-vectorize",
+   "-fno-tree-loop-distribute-patterns",
+   "-fno-unroll-loops",
+   "-fno-pie",
+   "-fno-omit-frame-pointer",
+   "-DPFB_NO_SWPF",
+   "-I/home/dwhan/projects/ece 752/benchmarks/pfbench"
+  ],
+  "ldflags": [
+   "-no-pie",
+   "-lm"
+  ],
+  "start": "pfb_roi_begin",
+  "end": "pfb_roi_end",
+  "args": [
+   "scatter",
+   "--quiet=1",
+   "--perf=off"
+  ],
+  "count": 5000000,
+  "window": null
+ },
+ "plain_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/f07ccbbca00d617a5b06.champsim.xz",
+ "off_mpki": {
+  "l1d": 166.81637541510153,
+  "l1i": 0.027219772442702378
+ },
+ "slots": {
+  "l1d": [
+   {
+    "id": "k_scatter+97",
+    "func": "k_scatter",
+    "idx": 97,
+    "misses": 7712
+   },
+   {
+    "id": "k_scatter+273",
+    "func": "k_scatter",
+    "idx": 273,
+    "misses": 7431
+   },
+   {
+    "id": "k_scatter+95",
+    "func": "k_scatter",
+    "idx": 95,
+    "misses": 836
+   }
+  ],
+  "l1i": []
+ },
+ "base_trace": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/traces/3e9b4a504b46a6e75931.champsim.xz",
+ "base_binary": "/home/dwhan/projects/ece 752/champsim/final_report/results/compiled/bin/f0ddbea2a1ee28fe0774",
+ "warmup": 18374,
+ "sim": 73496
+}

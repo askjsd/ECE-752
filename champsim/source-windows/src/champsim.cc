@@ -17,6 +17,8 @@
 #include "champsim.h"
 
 #include <algorithm>
+#include <map>
+#include <deque>
 #include <chrono>
 #include <numeric>
 #include <vector>
@@ -38,6 +40,14 @@ std::chrono::seconds elapsed_time() { return std::chrono::duration_cast<std::chr
 
 namespace champsim
 {
+// Instructions read before the components initialize (see main), handed to the core at the
+// normal time so that timing does not change.
+std::map<std::size_t, std::deque<ooo_model_instr>>& primed_instrs()
+{
+  static std::map<std::size_t, std::deque<ooo_model_instr>> m;
+  return m;
+}
+
 long do_cycle(environment& env, std::vector<tracereader>& traces, std::vector<std::size_t> trace_index, champsim::chrono::clock& global_clock)
 {
   auto operables = env.operable_view();
@@ -53,8 +63,15 @@ long do_cycle(environment& env, std::vector<tracereader>& traces, std::vector<st
   // Read from trace
   for (O3_CPU& cpu : env.cpu_view()) {
     auto& trace = traces.at(trace_index.at(cpu.cpu));
-    for (auto pkt_count = cpu.IN_QUEUE_SIZE - static_cast<long>(std::size(cpu.input_queue)); !trace.eof() && pkt_count > 0; --pkt_count) {
-      cpu.input_queue.push_back(trace());
+    auto& primed = primed_instrs()[cpu.cpu];
+    for (auto pkt_count = cpu.IN_QUEUE_SIZE - static_cast<long>(std::size(cpu.input_queue)); (!primed.empty() || !trace.eof()) && pkt_count > 0;
+         --pkt_count) {
+      if (!primed.empty()) {
+        cpu.input_queue.push_back(primed.front());
+        primed.pop_front();
+      } else {
+        cpu.input_queue.push_back(trace());
+      }
     }
   }
 
@@ -188,6 +205,18 @@ std::vector<phase_stats> main(environment& env, std::vector<phase_info>& phases,
     for (CACHE& cache : env.cache_view()) {
       if (std::any_of(cache.upper_levels.begin(), cache.upper_levels.end(), [&cpu](const auto* channel) { return cpu.uses_l1_channel(channel); })) {
         cache.retired_instruction_counter = &cpu.num_retired;
+      }
+    }
+  }
+
+  // Read each core's first trace records before the components initialize: a program's
+  // compiled-in global prefetch settings (pf_hint_registry.h) sit at its first instruction,
+  // and the prefetchers start from them.
+  if (!std::empty(phases)) {
+    for (O3_CPU& cpu : env.cpu_view()) {
+      auto& trace = traces.at(phases.front().trace_index.at(cpu.cpu));
+      if (!trace.eof()) {
+        primed_instrs()[cpu.cpu].push_back(trace());
       }
     }
   }

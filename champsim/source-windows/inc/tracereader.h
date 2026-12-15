@@ -26,6 +26,7 @@
 #include <type_traits>
 
 #include "instruction.h"
+#include "pf_hint_registry.h"
 #include "util/detect.h"
 
 namespace champsim
@@ -119,7 +120,7 @@ void set_branch_targets(It begin, It end)
 template <typename T, typename F>
 ooo_model_instr bulk_tracereader<T, F>::operator()()
 {
-  if (std::size(instr_buffer) <= refresh_thresh) {
+  while (std::size(instr_buffer) <= refresh_thresh && !eof_) {
     std::array<T, buffer_size - refresh_thresh> trace_read_buf;
     std::array<char, std::size(trace_read_buf) * sizeof(T)> raw_buf;
     std::size_t bytes_read;
@@ -135,7 +136,20 @@ ooo_model_instr bulk_tracereader<T, F>::operator()()
     // Inflate trace format into core model instructions
     auto begin = std::begin(trace_read_buf);
     auto end = std::next(begin, bytes_read / sizeof(T));
+    const auto first_new = std::size(instr_buffer);
     std::transform(begin, end, std::back_inserter(instr_buffer), [cpu = this->cpu](T t) { return ooo_model_instr{cpu, t}; });
+
+    // Compiled prefetch hints: record each marker and drop it, so it is not simulated
+    auto& hints = pf_hints::registry(cpu);
+    for (auto it = std::next(std::begin(instr_buffer), static_cast<long>(first_new)); it != std::end(instr_buffer);) {
+      if (it->pf_kind != 0) {
+        hints.marker(it->pf_kind, it->pf_cfg);
+        it = instr_buffer.erase(it);
+      } else {
+        hints.instruction(it->ip.template to<uint64_t>(), !std::empty(it->source_memory));
+        ++it;
+      }
+    }
 
     // Set branch targets
     set_branch_targets(std::begin(instr_buffer), std::end(instr_buffer));
